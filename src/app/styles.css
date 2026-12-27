@@ -1,10 +1,10 @@
 :root {
-  --bg: #081226;
-  --bg2: #10244a;
+  --bg: #12305c;
+  --bg2: #1f4a85;
   --ink: #eef4ff;
-  --dim: #93a6c9;
-  --line: rgba(160, 195, 255, 0.14);
-  --card: rgba(255, 255, 255, 0.05);
+  --dim: #b4c8ea;
+  --line: rgba(180, 215, 255, 0.24);
+  --card: rgba(255, 255, 255, 0.08);
   --gold: #ffc857;
   --sea: #1fb5e8;
   --coral: #e8553a;
