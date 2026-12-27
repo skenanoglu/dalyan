@@ -1,13 +1,16 @@
+import type { DayTime } from '../../app/day-time';
+
 /** Karaköy'den bakınca tarihi yarımada ve Galata; ortada DALYAN teknesi. Tamamen kodla çizilir. */
-export const SKYLINE_SVG = `
+const SVG = `
 <svg viewBox="0 0 360 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs>
     <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0c2b52"/>
-      <stop offset="1" stop-color="#071a33"/>
+      <stop offset="0" style="stop-color: var(--water-top)"/>
+      <stop offset="1" style="stop-color: var(--water-bottom)"/>
     </linearGradient>
   </defs>
-  <path d="M0 76 Q40 62 80 70 T160 68 T240 64 T360 70 V96 H0Z" fill="#132a55"/>
+  <circle class="orb" cx="316" cy="28" r="11"/>
+  <path class="hill" d="M0 76 Q40 62 80 70 T160 68 T240 64 T360 70 V96 H0Z"/>
   <g fill="#0b1733">
     <rect x="38" y="42" width="4" height="44"/><path d="M38 42 L40 30 L42 42Z"/>
     <rect x="98" y="42" width="4" height="44"/><path d="M98 42 L100 30 L102 42Z"/>
@@ -22,7 +25,7 @@ export const SKYLINE_SVG = `
     <path d="M249 46 L260 20 L271 46Z"/>
     <rect x="250" y="44" width="20" height="3"/>
   </g>
-  <g fill="#ffd27a" opacity="0.85">
+  <g class="lights" fill="#ffd27a">
     <rect x="256" y="54" width="2" height="3"/><rect x="262" y="54" width="2" height="3"/>
     <rect x="256" y="64" width="2" height="3"/><rect x="126" y="76" width="2" height="2"/>
     <rect x="206" y="74" width="2" height="2"/><rect x="300" y="76" width="2" height="2"/>
@@ -42,3 +45,5 @@ export const SKYLINE_SVG = `
     </g>
   </g>
 </svg>`;
+
+export const skylineView = (time: DayTime): string => `<div class="skyline ${time}">${SVG}</div>`;

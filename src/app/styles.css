@@ -141,8 +141,15 @@ button:disabled { cursor: default; opacity: 0.45; }
   height: 132px;
   border-radius: 18px;
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, #1b2f5c 0%, #3b3f73 55%, #b0567a 100%);
+  background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
 }
+.skyline.sabah { --sky-top: #7fb8e8; --sky-bottom: #ffd9a8; --hill: #4a6a9c; --water-top: #2f77a8; --water-bottom: #17476f; --orb: #fff1b8; --lights: 0; }
+.skyline.gunduz { --sky-top: #3f9fe0; --sky-bottom: #bfe6ff; --hill: #3d6ea3; --water-top: #1f86bd; --water-bottom: #0f5482; --orb: #ffe066; --lights: 0; }
+.skyline.aksam { --sky-top: #3a3470; --sky-bottom: #f08a5d; --hill: #4a3560; --water-top: #3b3f73; --water-bottom: #14244a; --orb: #ffb35c; --lights: 0.85; }
+.skyline.gece { --sky-top: #081634; --sky-bottom: #24407a; --hill: #132a55; --water-top: #0c2b52; --water-bottom: #071a33; --orb: #e8efff; --lights: 0.85; }
+.skyline .hill { fill: var(--hill); }
+.skyline .orb { fill: var(--orb); }
+.skyline .lights { opacity: var(--lights); }
 .skyline svg { display: block; width: 100%; height: 100%; }
 .skyline .boat { animation: bob 3s ease-in-out infinite; }
 .skyline .wave { animation: drift 6s linear infinite; }

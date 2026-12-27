@@ -41,7 +41,8 @@ import {
   setHarpoon,
 } from '../../app/progress';
 import { money } from '../../app/format';
-import { SKYLINE_SVG } from './skyline';
+import { skylineView } from './skyline';
+import { dayTime } from '../../app/day-time';
 import { bindBaitDrag } from './dnd';
 
 type Tab = 'oyna' | 'donanim' | 'dukkan' | 'defter' | 'akvaryum';
@@ -87,7 +88,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
             <button class="icon-btn account-btn" data-act="account-open" aria-label="Hesap">${accountIcon(app.user)}</button>
           </div>
         </header>
-        <div class="skyline">${SKYLINE_SVG}</div>
+        ${skylineView(dayTime(new Date().getHours()))}
         ${banner ? bannerView(banner) : ''}
         ${accountOpen ? accountView(p, app.user, { authMode, authBusy, authError }) : ''}
         <nav class="tabs">
