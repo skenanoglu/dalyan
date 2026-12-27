@@ -8,6 +8,7 @@ import { catchListHtml } from '../../ui/catch-list';
 import { Controls } from './controls';
 import { FishingRenderer } from './draw';
 import { FishingSfx } from './sfx';
+import { tutorialHint } from './tutorial';
 import { FishingWorld, SURFACE, W } from './world';
 
 /** Seçilen bölgede olta: tutulanlar kovaya girer, süre bitince kova pazara gider. */
@@ -107,6 +108,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     night: input.night,
   });
   el('zone').textContent = world.zoneName;
+  const tutorial = !diving && app.profile.stats.trips === 0;
   if (diving) {
     el('fireGroup').hidden = false;
     hud.hint.textContent = '◀ ▶ ▲ ▼ ile yüz, 🏹 ile zıpkın at';
@@ -222,7 +224,15 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       lastDepth = depth;
       hud.depth.textContent = depth;
     }
-    hud.hint.hidden = !el('banner').hidden || world.hookHasEntered || world.over;
+    const step = tutorial
+      ? tutorialHint({
+          hookInWater: world.hookHasEntered,
+          fishOnHook: world.hooks.some((h) => h.fish),
+          caught: catchCount(world.catch, true),
+        })
+      : null;
+    if (step && hud.hint.textContent !== step) hud.hint.textContent = step;
+    hud.hint.hidden = !el('banner').hidden || world.over || (!step && world.hookHasEntered);
     if (diving) {
       hud.ammo.textContent = String(world.ammo);
       hud.ammo.classList.toggle('empty', world.ammo === 0);

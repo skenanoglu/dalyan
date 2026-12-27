@@ -1,3 +1,4 @@
+import { music } from '../../app/music';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
 import type { BaitId, BoatId, FishMode, HarborIn, HarborOut, HookId, LineId, RodId, TankId, TripSummary, WeatherId, ZoneId } from '../../app/types';
 import type { Profile } from '../../app/save';
@@ -76,6 +77,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
           </div>
           <div class="top-right">
             <div class="money">${money(p.money)}</div>
+            <button class="icon-btn" data-act="toggle-music" aria-label="Müzik" aria-pressed="${p.settings.music}">${p.settings.music ? '🎵' : '🔇'}</button>
             <button class="icon-btn account-btn" data-act="account-open" aria-label="Hesap">${accountIcon(app.user)}</button>
           </div>
         </header>
@@ -265,6 +267,12 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         finished = true;
         resolve({ zone, night: app.profile.night, mode: effectiveMode(app.profile) });
         return;
+      case 'toggle-music': {
+        const settings = { ...p.settings, music: !p.settings.music };
+        music.setEnabled(settings.music);
+        commit({ ...p, settings });
+        break;
+      }
       case 'close-banner':
         banner = null;
         break;

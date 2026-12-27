@@ -49,7 +49,7 @@ describe('kayıt', () => {
     expect(p.baitSlots).toEqual(['ekmek', 'ekmek', 'ekmek']);
     expect(p.lastZone).toBe('kiyi');
     expect(p.logbook).toEqual({ hamsi: { count: 5 } });
-    expect(p.settings).toEqual({ sound: true, haptics: true });
+    expect(p.settings).toEqual({ sound: true, music: true, haptics: true });
   });
 
   it('kaydedilen profil aynen geri okunur', () => {
