@@ -103,6 +103,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     diver: diving ? { depthM: tank.depth, speed: tank.speed, durability: tank.durability, ammo: harpoonAmmo(input.harpoonLevel ?? 1) } : undefined,
     sharkReady: diving ? Boolean(tank.sharkReady) : Boolean(rod.sharkReady && line.sharkReady),
     bucketCap: boat.capacity,
+    records: app.profile.records,
     boatId: input.boat ?? 'sandal',
     weather: input.weather,
     night: input.night,
@@ -191,7 +192,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       world.end();
     } else if (act === 'finish' && !finished) {
       finished = true;
-      resolve({ catch: { ...world.catch } });
+      resolve({ catch: { ...world.catch }, sizes: { ...world.sizes } });
     }
   });
 

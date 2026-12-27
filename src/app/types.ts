@@ -1,3 +1,4 @@
+import type { SizeRecords } from './size';
 import type { AchievementId } from './achievements';
 
 export type ZoneId = 'kiyi' | 'bogaz' | 'cukur' | 'marmara';
@@ -78,6 +79,8 @@ export interface FishingIn {
 }
 export interface FishingOut {
   catch: Catch;
+  /** Bu seferde tutulan en büyük boylar (cm). */
+  sizes?: SizeRecords;
 }
 
 export interface MarketIn {

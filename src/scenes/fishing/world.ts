@@ -1,3 +1,4 @@
+import { rollSize, type SizeRecords } from '../../app/size';
 import type { BaitId, BoatId, Catch, SpeciesId, WeatherId, ZoneId } from '../../app/types';
 import { NIGHT, WEATHER, type WeatherDef } from '../../app/weather';
 import { BAIT_PULL } from '../../app/gear';
@@ -140,6 +141,8 @@ export interface WorldOptions {
   sharkReady?: boolean;
   /** Kovaya (çöp dahil) sığacak en fazla balık; tekneye göre değişir. */
   bucketCap?: number;
+  /** Önceki boy rekorları; geçilince oyunda kutlanır. */
+  records?: SizeRecords;
   /** Teknenin görünümü (bkz. draw.ts); varsayılan sandal. */
   boatId?: BoatId;
   /** Verilirse olta yerine zıpkınla dalış modudur: tüpün derinliği, hızı ve dayanıklılığı. */
@@ -204,6 +207,11 @@ export class FishingWorld {
   ripples: Ripple[] = [];
   particles: Particle[] = [];
   popups: Popup[] = [];
+  /** Ekran sarsıntısının kalan şiddeti (px). */
+  shake = 0;
+  /** Bu seferde tutulan en büyük boylar (cm). */
+  readonly sizes: SizeRecords = {};
+  private readonly records: SizeRecords;
   flights: Flight[] = [];
   clouds: Cloud[] = [];
   birds: Bird[] = [];
@@ -249,6 +257,7 @@ export class FishingWorld {
     this.boatId = o.boatId ?? 'sandal';
     this.weather = WEATHER[o.weather ?? 'gunes'];
     this.night = o.night ?? false;
+    this.records = o.records ?? {};
     this.diving = o.diver !== undefined;
     this.diveDepthM = o.diver?.depthM ?? 0;
     this.diveSpeed = o.diver?.speed ?? 0;
@@ -616,26 +625,47 @@ export class FishingWorld {
     const i = this.fishes.indexOf(f);
     if (i >= 0) this.fishes.splice(i, 1);
     if (f.t.species) this.catch[f.t.species] = (this.catch[f.t.species] ?? 0) + 1;
+    this.measure(f, x, y);
+    if (y < SURFACE + 20) this.splashAt(x, true);
 
     if (f.t.junk) {
       this.popup(x, y - 20, f.t.name, '#ff8080');
       this.events.push('bad');
+      this.shake = Math.max(this.shake, 3);
     } else if (f.t.joker) {
       this.popup(x, y - 20, `${f.t.name}!`, '#ffd23f', 30);
       this.sparkles(x, y, 24, '255,215,80');
       this.flash = Math.max(this.flash, 0.8);
       this.events.push('gold');
+      this.shake = Math.max(this.shake, 9);
     } else if (f.t.rare) {
       this.popup(x, y - 20, `★ ${f.t.name}!`, '#7dffb0', 26);
       this.sparkles(x, y, 16, this.pick(['125,255,176', '125,220,255', '255,215,80']));
       this.flash = Math.max(this.flash, 0.5);
       this.events.push('rare');
+      this.shake = Math.max(this.shake, 6);
     } else {
       this.popup(x, y - 20, `+ ${f.t.name}`, '#8dff9a');
+      this.shake = Math.max(this.shake, 2);
       this.events.push('score');
     }
     f.caught = true;
     this.flights.push({ f, x0: f.x, y0: f.y, t: 0 });
+  }
+
+  /** Boyu ölçer; fiyatı ve boyu yazar, rekoru kutlar. */
+  private measure(f: Fish, x: number, y: number): void {
+    const sp = f.t.species;
+    if (!sp || f.t.junk) return;
+    const cm = rollSize(sp, this.rnd);
+    if (cm === null) return;
+    const previous = Math.max(this.records[sp] ?? 0, this.sizes[sp] ?? 0);
+    this.sizes[sp] = Math.max(cm, this.sizes[sp] ?? 0);
+    this.popup(x, y + 6, `+₺${SPECIES[sp].price} · ${cm} cm`, '#ffffff', 18);
+    if (previous > 0 && cm > previous) {
+      this.popup(x, y - 52, 'YENİ REKOR!', '#ffd23f', 24);
+      this.sparkles(x, y, 14);
+    }
   }
 
   // ---------- Zıpkınla dalış ----------
@@ -1027,9 +1057,13 @@ export class FishingWorld {
       p.life -= dt;
       if (p.life <= 0) this.popups.splice(i, 1);
     }
+    this.shake = Math.max(0, this.shake - dt * 24);
     for (let i = this.flights.length - 1; i >= 0; i--) {
       this.flights[i].t += dt * 1.8;
-      if (this.flights[i].t >= 1) this.flights.splice(i, 1);
+      if (this.flights[i].t < 1) continue;
+      this.flights.splice(i, 1);
+      const bucket = this.bucketPos();
+      this.sparkles(bucket.x, bucket.y, 6, '220,240,255');
     }
   }
 }

@@ -717,7 +717,7 @@ function logView(p: Profile): string {
       const s = SPECIES[id];
       const entry = p.logbook[id];
       return entry
-        ? `<li><i style="--c:${s.color}"></i><span>${s.name}<small>${money(s.price)}</small></span><b>${entry.count}</b></li>`
+        ? `<li><i style="--c:${s.color}"></i><span>${s.name}<small>${money(s.price)}${p.records[id] ? ` · rekor ${p.records[id]} cm` : ''}</small></span><b>${entry.count}</b></li>`
         : `<li class="unknown"><i></i><span>???</span><b>—</b></li>`;
     })
     .join('');

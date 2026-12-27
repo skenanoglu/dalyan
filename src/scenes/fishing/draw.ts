@@ -94,11 +94,15 @@ export class FishingRenderer {
   private surfaceGrad: CanvasGradient | null = null;
   private fishGrads = new Map<string, CanvasGradient>();
   private darkCanvas: HTMLCanvasElement | null = null;
+  private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   draw(g: Ctx, w: FishingWorld, o: DrawOptions): void {
     if (this.builtScale !== o.scale) this.build(w, o.scale);
 
-    g.setTransform(o.scale, 0, 0, o.scale, 0, -Math.round(w.camY) * o.scale);
+    const jitter = this.reducedMotion ? 0 : w.shake;
+    const dx = Math.sin(w.T * 71) * jitter;
+    const dy = Math.cos(w.T * 53) * jitter;
+    g.setTransform(o.scale, 0, 0, o.scale, dx * o.scale, (dy - Math.round(w.camY)) * o.scale);
     this.background(g, w);
     this.skyAnim(g, w);
     this.stormSky(g, w);

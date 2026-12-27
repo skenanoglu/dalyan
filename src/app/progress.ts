@@ -1,3 +1,4 @@
+import { mergeRecords, type SizeRecords } from './size';
 import type { BaitId, BoatId, Catch, FishMode, HookId, LineId, MarketOut, RodId, SaleLine, SpeciesId, TankId, TripSummary, ZoneId } from './types';
 import type { Profile } from './save';
 import { SPECIES, SPECIES_ORDER } from './species';
@@ -228,6 +229,7 @@ export function sellCatch(c: Catch, zone: ZoneId): MarketOut {
 
 export interface TripInput {
   zone: ZoneId;
+  sizes?: SizeRecords;
   catch: Catch;
   market: MarketOut;
 }
@@ -238,6 +240,7 @@ export function applyTrip(p: Profile, t: TripInput): { profile: Profile; summary
   const earned = Math.max(0, Math.round(t.market.earned));
   next.money += earned;
   next.lastZone = t.zone;
+  next.records = mergeRecords(next.records, t.sizes ?? {});
   next.stats.trips++;
   next.stats.totalMoney += earned;
 

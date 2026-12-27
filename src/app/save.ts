@@ -5,6 +5,7 @@ import { BAIT_ORDER, BOAT_ORDER, HOOK_ORDER, LINE_ORDER, MAX_HARPOON_LEVEL, MAX_
 import { ACHIEVEMENT_ORDER, type AchievementId } from './achievements';
 import { defaultDaily, type DailyQuestState, type DailyState } from './quests';
 import { canKeep, defaultAquarium, type AquariumState } from './aquarium';
+import type { SizeRecords } from './size';
 import { defaultReferral, isReferralCode, type ReferralState } from './referral';
 
 export const SAVE_KEY = 'dalyan.profil';
@@ -62,6 +63,8 @@ export interface Profile {
   daily: DailyState;
   referral: ReferralState;
   aquarium: AquariumState;
+  /** Türlerin tutulan en büyük boyu (cm). */
+  records: SizeRecords;
 }
 
 const flags = <K extends string>(all: K[], on: K[]): Record<K, boolean> =>
@@ -98,6 +101,7 @@ export function defaultProfile(): Profile {
     daily: defaultDaily(),
     referral: defaultReferral(),
     aquarium: defaultAquarium(),
+    records: {},
   };
 }
 
@@ -208,6 +212,12 @@ export function parseProfile(raw: string | null): Profile {
       streak: int(data.daily.streak) ?? 0,
       lastDate: typeof data.daily.lastDate === 'string' ? data.daily.lastDate : null,
     };
+  }
+  if (isObj(data.records)) {
+    for (const id of SPECIES_ORDER) {
+      const cm = int(data.records[id]);
+      if (cm) p.records[id] = cm;
+    }
   }
   if (isObj(data.aquarium)) {
     for (const sp of Array.isArray(data.aquarium.fish) ? data.aquarium.fish : []) {
