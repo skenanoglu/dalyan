@@ -32,7 +32,7 @@ export async function runTrip(app: App, choice: HarborOut, weather: WeatherId): 
     `${choice.mode === 'zipkin' ? 'Dalış' : 'Olta'} · ${ZONES[choice.zone].name}`,
   );
 
-  const market = await app.show(marketScene, { catch: out.catch, zone: choice.zone }, 'Karaköy Balık Pazarı');
+  const market = await app.show(marketScene, { catch: out.catch, sizes: out.sizes, zone: choice.zone }, 'Karaköy Balık Pazarı');
   const { profile, summary } = applyTrip(app.profile, { zone: choice.zone, catch: out.catch, sizes: out.sizes, market });
   app.commit(profile);
   return summary;

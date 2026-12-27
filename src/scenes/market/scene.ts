@@ -6,6 +6,10 @@ import { ZONES } from '../../app/zones';
 import { VARIETY_MAX, sellCatch, varietyMultiplier } from '../../app/progress';
 import { canKeep, keepFish } from '../../app/aquarium';
 import { money, signedMoney } from '../../app/format';
+import { bestCatch } from '../../app/best-catch';
+import { claimShareBonus } from '../../app/referral';
+import { inviteLink, shareImage } from '../../app/share';
+import { renderCatchCard } from '../../ui/catch-card';
 import { paintSpeciesIcon } from '../../ui/species-icon';
 
 const times = (v: number): string => `×${v.toFixed(1)}`;
@@ -37,6 +41,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
   let caught: Catch = { ...input.catch };
   let sale = sellCatch(caught, input.zone);
   const timers: number[] = [];
+  const best = bestCatch(input.sizes ?? {});
   let raf = 0;
   let catState: 'none' | 'walking' | 'gone' = 'none';
 
@@ -80,6 +85,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
       </header>
       <div class="bz-body" data-el="body">${receipt(true)}</div>
       <p class="bz-cat-note" data-el="note" hidden></p>
+      ${best ? `<button class="btn bz-share" data-act="share">📸 ${best.cm} cm ${SPECIES[best.sp].name} · Paylaş</button>` : ''}
       <button class="btn primary bz-done" data-act="done" style="--i:${sale.lines.length + 1}">Limana Dön</button>
       <button class="bz-cat" data-act="shoo" aria-label="Kediyi kovala" hidden>🐈</button>
     </div>`;
@@ -127,6 +133,18 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
     app.commit({ ...app.profile, money: app.profile.money + kept.payout, aquarium: kept.aquarium });
     removeFish(sp);
     note(`🐠 ${SPECIES[sp].name} akvaryuma kondu.`);
+  };
+
+  const share = async (): Promise<void> => {
+    if (!best) return;
+    const { code } = app.profile.referral;
+    const card = await renderCatchCard(best, code);
+    if (!card) return;
+    const outcome = await shareImage(card, `${best.cm} cm ${SPECIES[best.sp].name} tuttum! 🎣 ${inviteLink(code)}`);
+    if (outcome === 'cancelled') return;
+    const rewarded = outcome === 'shared' ? claimShareBonus(app.profile) : null;
+    if (rewarded) app.commit(rewarded);
+    if (outcome === 'downloaded') note('Av kartı indirildi.');
   };
 
   // ---------- Kedi ----------
@@ -177,6 +195,8 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
       note('Kediyi kovaladın, balıklar güvende!');
       doneBtn.disabled = false;
       timers.push(window.setTimeout(() => (cat.hidden = true), 600));
+    } else if (act === 'share') {
+      void share();
     } else if (act === 'keep' && catState !== 'walking') {
       keep(arg as SpeciesId);
     } else if (act === 'done' && !done && catState !== 'walking') {

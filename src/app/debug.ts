@@ -1,3 +1,5 @@
+import { rollSize } from './size';
+import type { SpeciesId } from './types';
 import type { App } from './app';
 import type { ZoneId } from './types';
 import { deferred, onAction, type SceneFactory } from './scene';
@@ -68,7 +70,13 @@ export function startDebugScene(app: App, params: URLSearchParams): boolean {
       const caught =
         parseCatch(params.get('kova')) ??
         fakeCatch({ zone, rod: app.profile.rod, baitSlots: activeBaitSlots(app.profile), line: app.profile.line, weather, night, seed });
-      return app.show(marketScene, { catch: caught, zone }, 'Pazar');
+      const sizes = Object.fromEntries(
+        Object.keys(caught).flatMap((sp) => {
+          const cm = rollSize(sp as SpeciesId, Math.random);
+          return cm === null ? [] : [[sp, cm]];
+        }),
+      );
+      return app.show(marketScene, { catch: caught, sizes, zone }, 'Pazar');
     },
   };
 

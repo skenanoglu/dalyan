@@ -85,6 +85,7 @@ export interface FishingOut {
 
 export interface MarketIn {
   catch: Catch;
+  sizes?: SizeRecords;
   zone: ZoneId;
 }
 

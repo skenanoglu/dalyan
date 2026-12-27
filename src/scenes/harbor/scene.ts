@@ -1,5 +1,6 @@
 import type { SpeciesId } from '../../app/types';
 import { music } from '../../app/music';
+import { inviteLink } from '../../app/share';
 import { collect, sellFish, type Settlement } from '../../app/aquarium';
 import { animateTank, aquariumView } from './aquarium';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
@@ -157,7 +158,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
   };
 
   const submitInvite = async (): Promise<void> => {
-    const link = `${location.origin}${location.pathname}?ref=${app.profile.referral.code}`;
+    const link = inviteLink(app.profile.referral.code);
     try {
       if (navigator.share) await navigator.share({ title: 'DALYAN', text: 'DALYAN balık tutma oyununa gel, birlikte oynayalım! 🎣', url: link });
       else await navigator.clipboard?.writeText(link);
