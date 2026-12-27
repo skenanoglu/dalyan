@@ -107,3 +107,6 @@
 .bz-body.still li,
 .bz-body.still .bz-totals,
 .bz-body.still .bz-tip { animation: none; opacity: 1; }
+
+.bz-keep { padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.bazaar:has(.bz-done:disabled) .bz-keep { opacity: 0.35; }

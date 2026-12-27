@@ -4,6 +4,7 @@ import { SPECIES_ORDER, isSpeciesId } from './species';
 import { BAIT_ORDER, BOAT_ORDER, HOOK_ORDER, LINE_ORDER, MAX_HARPOON_LEVEL, MAX_HOOK_SLOTS, ROD_ORDER, TANK_ORDER, isBaitId, isBoatId, isHookId, isLineId, isRodId, isTankId } from './gear';
 import { ACHIEVEMENT_ORDER, type AchievementId } from './achievements';
 import { defaultDaily, type DailyQuestState, type DailyState } from './quests';
+import { canKeep, defaultAquarium, type AquariumState } from './aquarium';
 import { defaultReferral, isReferralCode, type ReferralState } from './referral';
 
 export const SAVE_KEY = 'dalyan.profil';
@@ -60,6 +61,7 @@ export interface Profile {
   achievements: Partial<Record<AchievementId, { unlockedAt: number }>>;
   daily: DailyState;
   referral: ReferralState;
+  aquarium: AquariumState;
 }
 
 const flags = <K extends string>(all: K[], on: K[]): Record<K, boolean> =>
@@ -95,6 +97,7 @@ export function defaultProfile(): Profile {
     achievements: {},
     daily: defaultDaily(),
     referral: defaultReferral(),
+    aquarium: defaultAquarium(),
   };
 }
 
@@ -205,6 +208,12 @@ export function parseProfile(raw: string | null): Profile {
       streak: int(data.daily.streak) ?? 0,
       lastDate: typeof data.daily.lastDate === 'string' ? data.daily.lastDate : null,
     };
+  }
+  if (isObj(data.aquarium)) {
+    for (const sp of Array.isArray(data.aquarium.fish) ? data.aquarium.fish : []) {
+      if (typeof sp === 'string' && isSpeciesId(sp) && canKeep(p.aquarium, sp)) p.aquarium.fish.push(sp);
+    }
+    p.aquarium.collectedAt = int(data.aquarium.collectedAt) ?? 0;
   }
   if (isObj(data.referral)) {
     if (isReferralCode(data.referral.code)) p.referral.code = data.referral.code;

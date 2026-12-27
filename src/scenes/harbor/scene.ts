@@ -1,4 +1,7 @@
+import type { SpeciesId } from '../../app/types';
 import { music } from '../../app/music';
+import { collect, sellFish, type Settlement } from '../../app/aquarium';
+import { animateTank, aquariumView } from './aquarium';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
 import type { BaitId, BoatId, FishMode, HarborIn, HarborOut, HookId, LineId, RodId, TankId, TripSummary, WeatherId, ZoneId } from '../../app/types';
 import type { Profile } from '../../app/save';
@@ -40,18 +43,20 @@ import { money } from '../../app/format';
 import { SKYLINE_SVG } from './skyline';
 import { bindBaitDrag } from './dnd';
 
-type Tab = 'oyna' | 'donanim' | 'dukkan' | 'defter';
+type Tab = 'oyna' | 'donanim' | 'dukkan' | 'defter' | 'akvaryum';
 
 const TABS: [Tab, string][] = [
   ['oyna', 'Oyna'],
   ['donanim', 'Donanım'],
   ['dukkan', 'Dükkân'],
   ['defter', 'Defter'],
+  ['akvaryum', 'Akvaryum'],
 ];
 
 export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app) => {
   const { promise, resolve } = deferred<HarborOut>();
   let tab: Tab = 'oyna';
+  let stopTank = (): void => {};
   let zone: ZoneId = app.profile.lastZone;
   let banner: TripSummary | null = input.lastTrip ?? null;
   let finished = false;
@@ -87,9 +92,12 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         <nav class="tabs">
           ${TABS.map(([id, label]) => `<button class="tab ${tab === id ? 'on' : ''}" data-act="tab" data-arg="${id}">${label}</button>`).join('')}
         </nav>
-        <div class="tab-body">${tab === 'oyna' ? playView(p, zone, input.weather) : tab === 'donanim' ? donanimView(p, rodInfoOpen, gearTab) : tab === 'dukkan' ? shopView(p) : logView(p)}</div>
+        <div class="tab-body">${tab === 'oyna' ? playView(p, zone, input.weather) : tab === 'donanim' ? donanimView(p, rodInfoOpen, gearTab) : tab === 'dukkan' ? shopView(p) : tab === 'akvaryum' ? aquariumView(p.aquarium) : logView(p)}</div>
       </div>`;
     root.scrollTop = scroll;
+    stopTank();
+    const tank = root.querySelector<HTMLCanvasElement>('[data-el="tank"]');
+    stopTank = tank ? animateTank(tank, p.aquarium) : () => {};
     if (scrollAnchor) {
       const target = root.querySelector<HTMLElement>(`[data-anchor="${scrollAnchor}"]`);
       scrollAnchor = null;
@@ -104,6 +112,12 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
     if (!next) return false;
     app.commit(next);
     return true;
+  };
+
+  const settle = (result: Settlement | null): void => {
+    if (!result) return;
+    const p = app.profile;
+    app.commit({ ...p, money: p.money + result.payout, aquarium: result.aquarium });
   };
 
   const submitAuth = async (): Promise<void> => {
@@ -273,6 +287,12 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         commit({ ...p, settings });
         break;
       }
+      case 'aquarium-collect':
+        settle(collect(p.aquarium, Date.now()));
+        break;
+      case 'aquarium-sell':
+        settle(sellFish(p.aquarium, arg as SpeciesId, Date.now()));
+        break;
       case 'close-banner':
         banner = null;
         break;
@@ -289,6 +309,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
       off();
       offAuth();
       offDrag();
+      stopTank();
     },
   };
 };

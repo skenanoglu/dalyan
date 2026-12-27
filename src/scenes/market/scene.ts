@@ -4,6 +4,7 @@ import type { Catch, MarketIn, MarketOut, SpeciesId } from '../../app/types';
 import { SPECIES } from '../../app/species';
 import { ZONES } from '../../app/zones';
 import { VARIETY_MAX, sellCatch, varietyMultiplier } from '../../app/progress';
+import { canKeep, keepFish } from '../../app/aquarium';
 import { money, signedMoney } from '../../app/format';
 import { paintSpeciesIcon } from '../../ui/species-icon';
 
@@ -30,7 +31,7 @@ export function afterTheft(c: Catch, sp: SpeciesId): Catch {
 }
 
 /** Karaköy Balık Pazarı: kova türlerine göre satılır, çeşit arttıkça kazanç çarpanı büyür. Kedi fırsat kollar. */
-export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
+export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app) => {
   const { promise, resolve } = deferred<MarketOut>();
   const where = `Olta · ${ZONES[input.zone].name}`;
   let caught: Catch = { ...input.catch };
@@ -48,6 +49,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
             <canvas data-icon="${l.sp}" aria-hidden="true"></canvas>
             <span>${s.name}<small>${l.count} × ${money(Math.abs(l.price))}</small></span>
             <b>${signedMoney(l.total)}</b>
+            ${canKeep(app.profile.aquarium, l.sp) ? `<button class="bz-keep" data-act="keep" data-arg="${l.sp}" aria-label="${s.name} akvaryuma koy">🐠</button>` : ''}
           </li>`;
       })
       .join('');
@@ -108,10 +110,31 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
     n.hidden = false;
   };
 
+  /** Kovadan bir balık eksiltip fişi yeniden hesaplar. */
+  const removeFish = (sp: SpeciesId): void => {
+    caught = afterTheft(caught, sp);
+    const before = sale.earned;
+    sale = sellCatch(caught, input.zone);
+    el('body').classList.add('still');
+    el('body').innerHTML = receipt(false);
+    paintIcons();
+    countUp(before, 0);
+  };
+
+  const keep = (sp: SpeciesId): void => {
+    const kept = keepFish(app.profile.aquarium, sp, Date.now());
+    if (!kept) return;
+    app.commit({ ...app.profile, money: app.profile.money + kept.payout, aquarium: kept.aquarium });
+    removeFish(sp);
+    note(`🐠 ${SPECIES[sp].name} akvaryuma kondu.`);
+  };
+
   // ---------- Kedi ----------
-  const target = catTarget(sale);
+  let target: SpeciesId | null = null;
   const startCat = (): void => {
+    target = catTarget(sale);
     if (!target) return;
+    const prey = target;
     const row = root.querySelector<HTMLElement>(`li[data-sp="${target}"]`);
     if (!row) return;
     catState = 'walking';
@@ -121,7 +144,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
     cat.style.top = `${rowTop}px`;
     cat.style.left = '-56px';
     cat.hidden = false;
-    note(`🐈 Bir kedi ${SPECIES[target].name} kokusunu aldı! Dokun, kovala!`);
+    note(`🐈 Bir kedi ${SPECIES[prey].name} kokusunu aldı! Dokun, kovala!`);
     // Bir kare sonra hedefe yürümeye başlasın ki geçiş animasyonu çalışsın.
     requestAnimationFrame(() => {
       cat.style.transition = `left ${CAT_WALK_MS}ms linear`;
@@ -131,26 +154,20 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
       window.setTimeout(() => {
         if (catState !== 'walking') return;
         catState = 'gone';
-        caught = afterTheft(caught, target);
-        const before = sale.earned;
-        sale = sellCatch(caught, input.zone);
-        el('body').classList.add('still');
-        el('body').innerHTML = receipt(false);
-        paintIcons();
-        countUp(before, 0);
+        removeFish(prey);
         cat.classList.add('run');
-        note(`Kedi 1 ${SPECIES[target].name} kaptı ve kaçtı!`);
+        note(`Kedi 1 ${SPECIES[prey].name} kaptı ve kaçtı!`);
         doneBtn.disabled = false;
         timers.push(window.setTimeout(() => (cat.hidden = true), 700));
       }, CAT_WALK_MS),
     );
   };
-  if (target && Math.random() < CAT_CHANCE) {
+  if (catTarget(sale) && Math.random() < CAT_CHANCE) {
     timers.push(window.setTimeout(startCat, sale.lines.length * 90 + 900));
   }
 
   let done = false;
-  const off = onAction(root, (act) => {
+  const off = onAction(root, (act, arg) => {
     if (act === 'shoo' && catState === 'walking') {
       catState = 'gone';
       const left = cat.getBoundingClientRect().left - (root.querySelector('.bazaar') as HTMLElement).getBoundingClientRect().left;
@@ -160,6 +177,8 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
       note('Kediyi kovaladın, balıklar güvende!');
       doneBtn.disabled = false;
       timers.push(window.setTimeout(() => (cat.hidden = true), 600));
+    } else if (act === 'keep' && catState !== 'walking') {
+      keep(arg as SpeciesId);
     } else if (act === 'done' && !done && catState !== 'walking') {
       done = true;
       resolve(sale);

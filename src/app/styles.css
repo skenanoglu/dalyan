@@ -215,7 +215,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
@@ -228,6 +228,7 @@ button:disabled { cursor: default; opacity: 0.45; }
   background: transparent;
   color: var(--dim);
   font-weight: 700;
+  font-size: 13px;
 }
 .tab.on { background: var(--bg2); color: var(--ink); }
 .subtabs { grid-template-columns: repeat(2, 1fr); }
@@ -597,3 +598,11 @@ button:disabled { cursor: default; opacity: 0.45; }
 .forecast b { color: var(--ink); }
 .forecast.yagmur { background: rgba(120, 160, 200, 0.12); }
 .forecast.firtina { background: rgba(255, 123, 123, 0.12); }
+
+.tank {
+  width: 100%;
+  height: 340px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #2596be 0%, #135a82 60%, #0b3553 100%);
+}
