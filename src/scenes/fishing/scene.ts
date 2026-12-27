@@ -222,7 +222,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       lastDepth = depth;
       hud.depth.textContent = depth;
     }
-    hud.hint.hidden = world.hookHasEntered || world.over;
+    hud.hint.hidden = !el('banner').hidden || world.hookHasEntered || world.over;
     if (diving) {
       hud.ammo.textContent = String(world.ammo);
       hud.ammo.classList.toggle('empty', world.ammo === 0);

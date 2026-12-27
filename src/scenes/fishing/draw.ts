@@ -123,7 +123,10 @@ export class FishingRenderer {
     this.rain(g, w);
 
     g.setTransform(o.scale, 0, 0, o.scale, 0, 0);
-    if (w.night) this.nightDark(g, w, o.scale);
+    if (w.night) {
+      this.nightDark(g, w, o.scale);
+      this.eyeGlints(g, w, o.scale);
+    }
     if (w.flash > 0) {
       g.fillStyle = `rgba(235,240,255,${w.flash * 0.55})`;
       g.fillRect(0, 0, W, w.H);
@@ -983,6 +986,21 @@ export class FishingRenderer {
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(c, 0, 0);
+    g.restore();
+  }
+
+  /** Karanlıkta balıkların yeri seçilebilsin diye göz parıltısı. */
+  private eyeGlints(g: Ctx, w: FishingWorld, scale: number): void {
+    const camY = Math.round(w.camY);
+    g.save();
+    g.setTransform(scale, 0, 0, scale, 0, -camY * scale);
+    g.fillStyle = 'rgba(190,235,255,.8)';
+    for (const f of w.fishes) {
+      if (f.caught || f.t.junk) continue;
+      g.beginPath();
+      g.arc(f.x + f.dir * f.t.len * 0.3, f.y - f.t.h * 0.12, 1.8, 0, Math.PI * 2);
+      g.fill();
+    }
     g.restore();
   }
 

@@ -110,7 +110,7 @@ export const NIGHT = {
   name: 'Gece',
   icon: '🌙',
   desc: 'Karanlıkta sadece fenerin çevresi görünür; levrek, lüfer, kalkan, kalamar ve fener balığı hareketlenir.',
-  darkness: 0.78,
+  darkness: 0.65,
   /** Oltanın ve teknenin feneri (px). */
   hookLight: 150,
   boatLight: 120,

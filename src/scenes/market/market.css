@@ -37,14 +37,7 @@
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
 }
-.receipt i {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border-radius: 4px;
-  background: var(--c);
-  box-shadow: 0 0 10px var(--c);
-}
+.receipt canvas { width: 44px; height: 44px; flex: none; }
 .receipt span { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; font-weight: 700; }
 .receipt small { font-weight: 400; font-size: 12px; color: var(--dim); }
 .receipt b { color: var(--good); }

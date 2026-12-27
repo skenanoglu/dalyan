@@ -5,6 +5,7 @@ import { SPECIES } from '../../app/species';
 import { ZONES } from '../../app/zones';
 import { VARIETY_MAX, sellCatch, varietyMultiplier } from '../../app/progress';
 import { money, signedMoney } from '../../app/format';
+import { paintSpeciesIcon } from '../../ui/species-icon';
 
 const times = (v: number): string => `×${v.toFixed(1)}`;
 
@@ -44,7 +45,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
         const s = SPECIES[l.sp];
         return `
           <li class="${l.total < 0 ? 'junk' : ''}" data-sp="${l.sp}" style="--i:${animate ? i : 0}">
-            <i style="--c:${s.color}"></i>
+            <canvas data-icon="${l.sp}" aria-hidden="true"></canvas>
             <span>${s.name}<small>${l.count} × ${money(Math.abs(l.price))}</small></span>
             <b>${signedMoney(l.total)}</b>
           </li>`;
@@ -82,6 +83,9 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
     </div>`;
 
   const el = (name: string): HTMLElement => root.querySelector(`[data-el="${name}"]`) as HTMLElement;
+  const paintIcons = (): void =>
+    root.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]').forEach((c) => paintSpeciesIcon(c, c.dataset.icon as SpeciesId));
+  paintIcons();
   const doneBtn = root.querySelector('[data-act="done"]') as HTMLButtonElement;
   const cat = root.querySelector('.bz-cat') as HTMLButtonElement;
 
@@ -132,6 +136,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input) => {
         sale = sellCatch(caught, input.zone);
         el('body').classList.add('still');
         el('body').innerHTML = receipt(false);
+        paintIcons();
         countUp(before, 0);
         cat.classList.add('run');
         note(`Kedi 1 ${SPECIES[target].name} kaptı ve kaçtı!`);
