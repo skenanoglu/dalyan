@@ -122,6 +122,7 @@ export class FishingRenderer {
     this.inks(g, w);
     this.flights(g, w);
     this.gulls(g, w);
+    this.flock(g, w);
     this.surfaceOverlay(g, w);
     this.effects(g, w);
     this.rain(g, w);
@@ -652,6 +653,26 @@ export class FishingRenderer {
       g.lineTo(x0 - f.dir * (26 + Math.abs(i) * 10), f.y + i * f.t.h * 0.3);
       g.stroke();
     }
+  }
+
+  /** Sürünün üstünde dönen küçük martılar. */
+  private flock(g: Ctx, w: FishingWorld): void {
+    if (!w.flock) return;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const a = w.T * 1.8 + (i * TAU) / 4;
+      const x = w.flock.x + Math.cos(a) * 55;
+      const y = SURFACE - 55 + Math.sin(a) * 16;
+      const lift = Math.sin(w.T * 10 + i) * 4;
+      g.beginPath();
+      g.moveTo(x - 11, y - lift);
+      g.quadraticCurveTo(x - 5, y - 7, x, y);
+      g.quadraticCurveTo(x + 5, y - 7, x + 11, y - lift);
+      g.stroke();
+    }
+    g.lineCap = 'butt';
   }
 
   private gulls(g: Ctx, w: FishingWorld): void {

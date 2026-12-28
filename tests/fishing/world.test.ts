@@ -403,16 +403,17 @@ describe('martı, atılım ve çöp', () => {
     expect(w.events).toContain('gull');
   });
 
-  it('martı kancadaki balığı kapmaz', () => {
+  it('kovulmayan martı kancadaki balığı bir seferde en fazla bir kez kapar', () => {
     const w = empty();
     run(w, 0.6, down);
-    putAtHook(w, 'hamsi');
-    w.update(STEP, idle);
-    const hooked = w.hook.fish!;
-    w.gullTimer = 0;
-    w.update(STEP, idle);
-    for (let i = 0; i < 60 * 8; i++) w.update(STEP, idle);
-    expect(w.catch.hamsi === 1 || w.fishes.includes(hooked)).toBe(true);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      putAtHook(w, 'hamsi');
+      w.update(STEP, idle);
+      const hooked = w.hook.fish!;
+      w.gulls = [{ x: hooked.x, y: hooked.y - 60, phase: 'circle', t: 0, cx: 0, target: null, carry: null, dir: 1 }];
+      for (let i = 0; i < 60 * 3; i++) w.update(STEP, idle);
+    }
+    expect(w.catch.hamsi).toBe(1);
   });
 
   it('PET şişe sığda, nadir bir çöp olarak doğar', () => {

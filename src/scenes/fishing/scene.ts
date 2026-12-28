@@ -104,6 +104,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     sharkReady: diving ? Boolean(tank.sharkReady) : Boolean(rod.sharkReady && line.sharkReady),
     bucketCap: boat.capacity,
     records: app.profile.records,
+    calmGulls: app.profile.stats.trips === 0,
     boatId: input.boat ?? 'sandal',
     weather: input.weather,
     night: input.night,
@@ -195,6 +196,13 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       resolve({ catch: { ...world.catch }, sizes: { ...world.sizes } });
     }
   });
+
+  const onCanvasTouch = (e: PointerEvent): void => {
+    if (paused || world.over) return;
+    const toWorld = W / cssW;
+    world.scareGull(e.offsetX * toWorld, e.offsetY * toWorld + world.camY);
+  };
+  canvas.addEventListener('pointerdown', onCanvasTouch);
 
   const onFirstTouch = (): void => sfx.resume();
   root.addEventListener('pointerdown', onFirstTouch);
@@ -319,6 +327,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       cancelAnimationFrame(raf);
       ro.disconnect();
       controls.dispose();
+      canvas.removeEventListener('pointerdown', onCanvasTouch);
       offAction();
       document.removeEventListener('visibilitychange', onVisibility);
       root.removeEventListener('pointerdown', onFirstTouch);

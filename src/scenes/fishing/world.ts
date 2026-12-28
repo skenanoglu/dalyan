@@ -113,6 +113,12 @@ const SPEAR_LIFE = 0.36;
 const SPEAR_COOL = 0.65;
 /** Martı dalışı yalnızca yüzeye yakın balığı kapabilir (yüzeyden bu kadar piksel aşağıya kadar). */
 const GULL_REACH = 70;
+/** Martı, iğnedeki balığı yüzeyden bu kadar aşağıdayken fark eder. */
+const GULL_STEAL_REACH = 200;
+/** Martıyı kovmak için dokunuşun yeterli yakınlığı (px). */
+const GULL_TOUCH = 55;
+const FLOCK_SECONDS = 8;
+const FLOCK_FISH = 5;
 
 /** Nadir balık oltadayken ↑ ile hızlı çekiş gerginliği artırır; tavana vurursa balık kurtulur. */
 const TENSION_RATE = 0.5;
@@ -145,6 +151,8 @@ export interface WorldOptions {
   records?: SizeRecords;
   /** Teknenin görünümü (bkz. draw.ts); varsayılan sandal. */
   boatId?: BoatId;
+  /** Martılar iğnedeki balığa dalmasın (ilk sefer rehberi sırasında). */
+  calmGulls?: boolean;
   /** Verilirse olta yerine zıpkınla dalış modudur: tüpün derinliği, hızı ve dayanıklılığı. */
   diver?: { depthM: number; speed: number; durability: number; /** Dalış başına atılabilecek zıpkın sayısı. */ ammo: number };
   /** Hava (varsayılan güneşli). */
@@ -202,6 +210,11 @@ export class FishingWorld {
   ammo = 0;
   gulls: Gull[] = [];
   gullTimer = 0;
+  private readonly calmGulls: boolean;
+  private stolen = false;
+  /** Martıların toplandığı yer; altında balık sürüsü vardır. */
+  flock: { x: number; life: number } | null = null;
+  flockTimer = 0;
   fishes: Fish[] = [];
   bubbles: Bubble[] = [];
   ripples: Ripple[] = [];
@@ -264,6 +277,8 @@ export class FishingWorld {
     this.diveDurability = o.diver?.durability ?? 0;
     this.ammo = o.diver?.ammo ?? 0;
     this.gullTimer = this.rand(10, 22);
+    this.calmGulls = o.calmGulls ?? false;
+    this.flockTimer = this.rand(15, 30);
     const hookCount = Math.max(1, Math.min(3, Math.round(o.hookCount ?? 1)));
     const tipX = this.rodTip().x;
     const baitSlots = o.baitSlots ?? [];
@@ -796,7 +811,54 @@ export class FishingWorld {
 
   // ---------- Martılar ----------
 
+  /** Dokunulan yerdeki martıyı kaçırır. */
+  scareGull(x: number, y: number): boolean {
+    const gull = this.gulls.find((g) => g.phase !== 'out' && Math.hypot(g.x - x, g.y - y) < GULL_TOUCH);
+    if (!gull) return false;
+    gull.phase = 'out';
+    gull.target = null;
+    this.popup(gull.x, gull.y - 20, 'Kışşt!', '#ffffff');
+    this.events.push('gull');
+    return true;
+  }
+
+  private hookedPrey(): Fish | null {
+    if (this.calmGulls || this.stolen || this.diving) return null;
+    const hook = this.hooks.find((h) => h.fish && !h.fish.t.junk && !h.fish.t.hazard && h.fish.y < SURFACE + GULL_STEAL_REACH);
+    return hook?.fish ?? null;
+  }
+
+  private updateFlock(dt: number): void {
+    if (this.over || this.diving) {
+      this.flock = null;
+      return;
+    }
+    if (this.flock) {
+      this.flock.life -= dt;
+      if (this.flock.life <= 0) this.flock = null;
+      return;
+    }
+    this.flockTimer -= dt;
+    if (this.flockTimer > 0) return;
+    this.flockTimer = this.rand(22, 35);
+    this.gatherShoal(this.rand(120, W - 120));
+  }
+
+  private gatherShoal(x: number): void {
+    const t = TYPES.find((type) => type.key === 'istavrit');
+    if (!t) return;
+    this.flock = { x, life: FLOCK_SECONDS };
+    for (let i = 0; i < FLOCK_FISH; i++) {
+      const baseY = this.metreToY(this.rand(t.metre[0], t.metre[0] + 4));
+      const dir: 1 | -1 = this.rnd() < 0.5 ? 1 : -1;
+      this.fishes.push({ t, x: x + this.rand(-70, 70), y: baseY, baseY, dir, speed: t.speed[0] * 0.4, phase: this.rand(0, 10), caught: false, cool: 0 });
+    }
+    this.popup(x, SURFACE + 30, 'Sürü!', '#8dff9a', 24);
+    this.events.push('gull');
+  }
+
   private updateGulls(dt: number): void {
+    this.updateFlock(dt);
     if (!this.over) {
       this.gullTimer -= dt;
       if (this.gullTimer <= 0) {
@@ -807,6 +869,13 @@ export class FishingWorld {
     for (let i = this.gulls.length - 1; i >= 0; i--) {
       const g = this.gulls[i];
       g.t += dt;
+      const hooked = g.phase === 'in' || g.phase === 'circle' ? this.hookedPrey() : null;
+      if (hooked && !this.over) {
+        g.target = hooked;
+        g.phase = 'dive';
+        g.t = 0;
+        this.events.push('gull');
+      }
       if (g.phase === 'in') {
         // teknenin yakınına süzülür
         const tx = this.boat.x + g.cx;
@@ -834,16 +903,22 @@ export class FishingWorld {
         }
       } else if (g.phase === 'dive') {
         const f = g.target;
-        if (!f || f.caught || !this.fishes.includes(f)) {
+        const hook = f ? this.hooks.find((h) => h.fish === f) : undefined;
+        if (!f || (f.caught && !hook) || !this.fishes.includes(f)) {
           g.phase = 'out';
           g.t = 0;
           g.target = null;
         } else {
           g.x += (f.x - g.x) * Math.min(1, dt * 5);
-          g.y += 330 * dt;
+          g.y += (hook ? 190 : 330) * dt;
           g.dir = f.x >= g.x ? 1 : -1;
           if (g.y >= f.y - 6) {
             this.splashAt(g.x, false);
+            if (hook) {
+              hook.fish = null;
+              this.stolen = true;
+              this.popup(g.x, g.y - 30, 'Martı kaptı!', '#ff7b7b');
+            }
             this.fishes.splice(this.fishes.indexOf(f), 1);
             g.carry = f.t.body;
             g.target = null;

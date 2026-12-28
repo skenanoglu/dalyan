@@ -32,6 +32,17 @@ const SVG = `
   </g>
   <rect x="0" y="86" width="360" height="34" fill="url(#sea)"/>
   <path class="wave" d="M0 94 Q20 91 40 94 T80 94 T120 94 T160 94 T200 94 T240 94 T280 94 T320 94 T360 94 T400 94" stroke="#1f4f82" stroke-width="1.2" fill="none"/>
+  <g class="ferry">
+    <path d="M0 84 H46 L41 92 H5Z" fill="#f1f4f8"/>
+    <rect x="9" y="77" width="28" height="7" fill="#d9dee8"/>
+    <rect x="20" y="70" width="6" height="7" fill="#e8553a"/>
+    <path d="M12 80.5 H34" stroke="#3b5b86" stroke-width="2" stroke-dasharray="3 2"/>
+  </g>
+  <g class="flyers" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round">
+    <path d="M60 30 q4 -5 8 0 q4 -5 8 0"/>
+    <path d="M88 20 q3 -4 6 0 q3 -4 6 0"/>
+    <path d="M190 36 q3 -4 6 0 q3 -4 6 0"/>
+  </g>
   <g class="boat">
     <g transform="translate(146 74)">
       <rect x="29" y="-14" width="2" height="16" fill="#d9c9a3"/>

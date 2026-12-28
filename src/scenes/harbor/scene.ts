@@ -42,6 +42,7 @@ import {
 } from '../../app/progress';
 import { money } from '../../app/format';
 import { skylineView } from './skyline';
+import { bindSimit } from './simit';
 import { dayTime } from '../../app/day-time';
 import { bindBaitDrag } from './dnd';
 
@@ -170,6 +171,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
   };
 
   const offAuth = app.onAuth(() => render());
+  const offSimit = bindSimit(root);
 
   const offDrag = bindBaitDrag(root, (slot, baitId) => {
     if (commit(setBaitSlot(app.profile, slot, baitId))) render();
@@ -312,6 +314,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
       offAuth();
       offDrag();
       stopTank();
+      offSimit();
     },
   };
 };
