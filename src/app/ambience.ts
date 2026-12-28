@@ -41,7 +41,7 @@ export class Ambience {
       this.next[key] = Math.max(this.next[key], this.ctx.currentTime);
       while (this.next[key] < until) {
         play[key].call(this, this.next[key]);
-        this.next[key] += between(this.random, ...SEC[key]);
+        this.next[key] += between(this.random, SEC[key][0], SEC[key][1]);
       }
     }
   }
