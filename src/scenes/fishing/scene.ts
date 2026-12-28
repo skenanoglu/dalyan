@@ -9,7 +9,8 @@ import { Controls } from './controls';
 import { FishingRenderer } from './draw';
 import { FishingSfx } from './sfx';
 import { tutorialHint } from './tutorial';
-import { FishingWorld, SURFACE, W } from './world';
+import { FLOCK_SECONDS, FishingWorld, SURFACE, W } from './world';
+import { music } from '../../app/music';
 
 /** Seçilen bölgede olta: tutulanlar kovaya girer, süre bitince kova pazara gider. */
 export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, app) => {
@@ -287,6 +288,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     if (!paused) world.update(dt, controls.input);
     for (const e of world.events) {
       sfx.play(e);
+      if (e === 'flock') music.gullFlurry(FLOCK_SECONDS);
       if (e === 'catch') haptic(15);
       else if (e === 'bad' || e === 'zap' || e === 'escape') haptic(40);
       else if (e === 'rare') haptic(50);

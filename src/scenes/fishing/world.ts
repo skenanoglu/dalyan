@@ -105,7 +105,7 @@ export interface Ink { x: number; y: number; vx: number; vy: number; r: number; 
 /** Tutulan kalamarın mürekkep püskürtme olasılığı. */
 export const INK_CHANCE = 0.4;
 
-export type FishingEvent = 'start' | 'splash' | 'catch' | 'score' | 'rare' | 'gold' | 'bad' | 'zap' | 'tick' | 'thunder' | 'end' | 'escape' | 'spear' | 'gull' | 'ink';
+export type FishingEvent = 'start' | 'splash' | 'catch' | 'score' | 'rare' | 'gold' | 'bad' | 'zap' | 'tick' | 'thunder' | 'end' | 'escape' | 'spear' | 'gull' | 'flock' | 'ink';
 
 /** Zıpkın: hızı (px/sn), menzil süresi (sn), bekleme süresi (sn). */
 const SPEAR_SPEED = 620;
@@ -117,7 +117,7 @@ const GULL_REACH = 70;
 const GULL_STEAL_REACH = 200;
 /** Martıyı kovmak için dokunuşun yeterli yakınlığı (px). */
 const GULL_TOUCH = 55;
-const FLOCK_SECONDS = 8;
+export const FLOCK_SECONDS = 8;
 const FLOCK_FISH = 5;
 
 /** Nadir balık oltadayken ↑ ile hızlı çekiş gerginliği artırır; tavana vurursa balık kurtulur. */
@@ -854,7 +854,7 @@ export class FishingWorld {
       this.fishes.push({ t, x: x + this.rand(-70, 70), y: baseY, baseY, dir, speed: t.speed[0] * 0.4, phase: this.rand(0, 10), caught: false, cool: 0 });
     }
     this.popup(x, SURFACE + 30, 'Sürü!', '#8dff9a', 24);
-    this.events.push('gull');
+    this.events.push('gull', 'flock');
   }
 
   private updateGulls(dt: number): void {

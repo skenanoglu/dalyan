@@ -26,6 +26,10 @@ export class Music {
     else this.pause();
   }
 
+  gullFlurry(seconds: number): void {
+    if (this.timer !== undefined) this.ambience?.flurry(seconds);
+  }
+
   private play(): void {
     if (typeof AudioContext === 'undefined') return;
     this.ctx ??= new AudioContext();

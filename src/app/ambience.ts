@@ -46,6 +46,12 @@ export class Ambience {
     }
   }
 
+  /** Sürü geldiğinde: süre boyunca üst üste binen martı çığlıkları. */
+  flurry(seconds: number): void {
+    const end = this.ctx.currentTime + seconds;
+    for (let at = this.ctx.currentTime; at < end; at += between(this.random, 0.4, 1.1)) this.gulls(at);
+  }
+
   /** Kabarıp köpürerek çekilen tek bir dalga; üst üste binince kesintisiz duyulur. */
   private wave(at: number): void {
     const length = between(this.random, 6, 8);
