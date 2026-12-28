@@ -84,7 +84,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
           </div>
           <div class="top-right">
             <div class="money">${money(p.money)}</div>
-            <button class="icon-btn" data-act="toggle-music" aria-label="Müzik" aria-pressed="${p.settings.music}">${p.settings.music ? '🎵' : '🔇'}</button>
+            <button class="icon-btn" data-act="toggle-music" aria-label="Deniz sesi" aria-pressed="${p.settings.music}">${p.settings.music ? '🎵' : '🔇'}</button>
             <button class="icon-btn account-btn" data-act="account-open" aria-label="Hesap">${accountIcon(app.user)}</button>
           </div>
         </header>
