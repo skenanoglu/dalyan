@@ -5,6 +5,7 @@ import { startDebugScene } from './app/debug';
 import { resetProfile } from './app/save';
 import { claimReferralFromUrl } from './app/referral';
 import { music } from './app/music';
+import { onUserGesture } from './app/gesture';
 
 const params = new URLSearchParams(location.search);
 
@@ -33,8 +34,7 @@ if (params.has('ref')) {
 }
 
 music.setEnabled(app.profile.settings.music);
-document.addEventListener('pointerdown', () => music.unlock());
-document.addEventListener('keydown', () => music.unlock());
+onUserGesture(document, () => music.unlock());
 document.addEventListener('visibilitychange', () => music.sync());
 
 if (!startDebugScene(app, params)) void runGame(app);

@@ -1,5 +1,6 @@
 import type { SpeciesId } from '../../app/types';
 import { music } from '../../app/music';
+import { vibrate } from '../../app/haptics';
 import { inviteLink } from '../../app/share';
 import { collect, sellFish, type Settlement } from '../../app/aquarium';
 import { animateTank, aquariumView } from './aquarium';
@@ -309,6 +310,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         const key = arg as Setting;
         const settings = { ...p.settings, [key]: !p.settings[key] };
         if (key === 'music') music.setEnabled(settings.music);
+        if (key === 'haptics' && settings.haptics) vibrate(120);
         commit({ ...p, settings });
         break;
       }

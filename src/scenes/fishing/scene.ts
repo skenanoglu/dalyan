@@ -13,6 +13,8 @@ import { tutorialHint } from './tutorial';
 import { FLOCK_SECONDS, FishingWorld, SURFACE } from './world';
 import { portraitHeight, viewport } from './viewport';
 import { music } from '../../app/music';
+import { onUserGesture } from '../../app/gesture';
+import { vibrate } from '../../app/haptics';
 
 /** Seçilen bölgede olta: tutulanlar kovaya girer, süre bitince kova pazara gider. */
 export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, app) => {
@@ -149,7 +151,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   const timers: number[] = [];
 
   const haptic = (ms: number): void => {
-    if (settings.haptics && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+    if (settings.haptics) vibrate(ms);
   };
 
   const controls = new Controls(el('pad'), () => sfx.resume());
@@ -231,8 +233,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   };
   canvas.addEventListener('pointerdown', onCanvasTouch);
 
-  const onFirstTouch = (): void => sfx.resume();
-  root.addEventListener('pointerdown', onFirstTouch);
+  const offGesture = onUserGesture(root, () => sfx.resume());
 
   let lastTime = -1;
   let lastBucket = -1;
@@ -317,12 +318,12 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     for (const e of world.events) {
       sfx.play(e);
       if (e === 'flock') music.gullFlurry(FLOCK_SECONDS);
-      if (e === 'catch') haptic(15);
-      else if (e === 'bad' || e === 'zap' || e === 'escape') haptic(40);
-      else if (e === 'rare') haptic(50);
-      else if (e === 'gold') haptic(70);
-      else if (e === 'thunder') haptic(80);
-      else if (e === 'spear') haptic(20);
+      if (e === 'catch') haptic(40);
+      else if (e === 'bad' || e === 'zap' || e === 'escape') haptic(90);
+      else if (e === 'rare') haptic(100);
+      else if (e === 'gold') haptic(140);
+      else if (e === 'thunder') haptic(160);
+      else if (e === 'spear') haptic(45);
     }
     world.events.length = 0;
     updateHud();
@@ -360,7 +361,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       canvas.removeEventListener('pointerdown', onCanvasTouch);
       offAction();
       document.removeEventListener('visibilitychange', onVisibility);
-      root.removeEventListener('pointerdown', onFirstTouch);
+      offGesture();
       for (const t of timers) window.clearTimeout(t);
       sfx.dispose();
       root.classList.remove('fixed', 'bleed', 'sea');

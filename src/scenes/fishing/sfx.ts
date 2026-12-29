@@ -17,7 +17,7 @@ export class FishingSfx {
         return;
       }
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state !== 'running') void this.ctx.resume();
   }
 
   dispose(): void {

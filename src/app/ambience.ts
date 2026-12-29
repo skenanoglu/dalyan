@@ -16,7 +16,7 @@ function noiseBuffer(ctx: BaseAudioContext, seconds: number, random: Random): Au
   for (let i = 0; i < data.length; i++) {
     const white = random() * 2 - 1;
     brown = (brown + 0.02 * white) / 1.02;
-    data[i] = brown * 3 + white * 0.08;
+    data[i] = brown * 3 + white * 0.2;
   }
   return buffer;
 }
@@ -66,7 +66,7 @@ export class Ambience {
     filter.frequency.exponentialRampToValueAtTime(320, at + length);
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(between(this.random, 0.12, 0.22), crest);
+    gain.gain.linearRampToValueAtTime(between(this.random, 0.3, 0.5), crest);
     gain.gain.linearRampToValueAtTime(0, at + length);
     source.connect(filter).connect(gain).connect(this.ctx.destination);
     source.start(at, between(this.random, 0, 7));
@@ -76,7 +76,7 @@ export class Ambience {
   /** Tek martının birkaç çığlığı; uzaklık ve perde her seferinde değişir. */
   private gulls(at: number): void {
     const pitch = between(this.random, 850, 1250);
-    const loudness = between(this.random, 0.015, 0.07);
+    const loudness = between(this.random, 0.05, 0.14);
     const pan = between(this.random, -0.8, 0.8);
     const cries = Math.floor(between(this.random, 1, 6));
     let start = at;
@@ -126,8 +126,8 @@ export class Ambience {
     muffle.frequency.value = 520;
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.035, at + 0.25);
-    gain.gain.setValueAtTime(0.035, at + length - 0.4);
+    gain.gain.linearRampToValueAtTime(0.07, at + 0.25);
+    gain.gain.setValueAtTime(0.07, at + length - 0.4);
     gain.gain.linearRampToValueAtTime(0, at + length);
     muffle.connect(gain).connect(this.ctx.destination);
     for (const frequency of [146.8, 185]) {

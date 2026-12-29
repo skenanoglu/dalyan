@@ -33,7 +33,7 @@ export class Music {
   private play(): void {
     if (typeof AudioContext === 'undefined') return;
     this.ctx ??= new AudioContext();
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state !== 'running') void this.ctx.resume();
     if (this.timer !== undefined) return;
     this.ambience ??= new Ambience(this.ctx);
     this.timer = window.setInterval(() => this.schedule(), TICK_MS);

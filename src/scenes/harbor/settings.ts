@@ -1,5 +1,6 @@
 import { firebaseReady, type User } from '../../app/cloud';
 import { money } from '../../app/format';
+import { canVibrate } from '../../app/haptics';
 import { REFERRAL_SHARE_BONUS, REFERRAL_WELCOME_BONUS } from '../../app/referral';
 import type { Profile } from '../../app/save';
 
@@ -14,7 +15,7 @@ export interface AuthState {
 const SETTING_LABELS: [Setting, string][] = [
   ['music', '🌊 Deniz sesi'],
   ['sound', '🔔 Oyun efektleri'],
-  ['haptics', '📳 Titreşim'],
+  ['haptics', canVibrate() ? '📳 Titreşim' : '📳 Titreşim (bu cihaz desteklemiyor)'],
 ];
 
 export function settingsView(p: Profile, user: User | null, auth: AuthState): string {
