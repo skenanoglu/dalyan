@@ -4,16 +4,14 @@ import { inviteLink } from '../../app/share';
 import { collect, sellFish, type Settlement } from '../../app/aquarium';
 import { animateTank, aquariumView } from './aquarium';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
-import type { BaitId, BoatId, FishMode, HarborIn, HarborOut, HookId, LineId, RodId, TankId, TripSummary, WeatherId, ZoneId } from '../../app/types';
+import type { BaitId, BoatId, FishMode, HarborIn, HarborOut, HookId, LineId, RodId, TankId, TripSummary, ZoneId } from '../../app/types';
 import type { Profile } from '../../app/save';
-import { FISH_SECONDS_OPTIONS } from '../../app/save';
-import { authErrorMessage, firebaseReady, signIn, signInWithGoogle, signOutUser, signUp, type User } from '../../app/cloud';
+import { authErrorMessage, signIn, signInWithGoogle, signOutUser, signUp } from '../../app/cloud';
 import { ZONES, ZONE_ORDER } from '../../app/zones';
 import { SPECIES, SPECIES_ORDER } from '../../app/species';
 import { BAITS, BAIT_ORDER, BOATS, BOAT_ORDER, HARPOONS, HOOKS, HOOK_ORDER, LINES, LINE_ORDER, RODS, ROD_ORDER, TANKS, TANK_ORDER } from '../../app/gear';
-import { NIGHT, WEATHER } from '../../app/weather';
 import { ACHIEVEMENTS, ACHIEVEMENT_ORDER } from '../../app/achievements';
-import { REFERRAL_SHARE_BONUS, REFERRAL_WELCOME_BONUS, claimShareBonus } from '../../app/referral';
+import { claimShareBonus } from '../../app/referral';
 import {
   buyBait,
   buyBoat,
@@ -42,73 +40,98 @@ import {
 } from '../../app/progress';
 import { money } from '../../app/format';
 import { skylineView } from './skyline';
+import { PAGE_TITLES, homeView, questsView, tripView, type Page } from './home';
+import { settingsView, type Setting } from './settings';
+import { sheetView } from './sheet';
 import { bindSimit } from './simit';
 import { dayTime } from '../../app/day-time';
 import { bindBaitDrag } from './dnd';
 
-type Tab = 'oyna' | 'donanim' | 'dukkan' | 'defter' | 'akvaryum';
+type Panel = 'sefer' | 'gorevler' | 'ayarlar';
 
-const TABS: [Tab, string][] = [
-  ['oyna', 'Oyna'],
-  ['donanim', 'Donanım'],
-  ['dukkan', 'Dükkân'],
-  ['defter', 'Defter'],
-  ['akvaryum', 'Akvaryum'],
-];
+const PANEL_TITLES: Record<Panel, string> = {
+  sefer: 'Sefer ayarları',
+  gorevler: 'Günlük görevler',
+  ayarlar: 'Ayarlar',
+};
 
 export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app) => {
   const { promise, resolve } = deferred<HarborOut>();
-  let tab: Tab = 'oyna';
+  let page: Page = 'liman';
+  let panel: Panel | null = null;
+  let shownPanel: Panel | null = null;
   let stopTank = (): void => {};
   let zone: ZoneId = app.profile.lastZone;
   let banner: TripSummary | null = input.lastTrip ?? null;
   let finished = false;
-  let accountOpen = false;
   let authMode: 'signin' | 'signup' = 'signin';
   let authBusy = false;
   let authError: string | null = null;
   let rodInfoOpen = false;
-  /** Bir sonraki çizimden sonra kaydırılacak Donanım bölümü (data-anchor). */
-  let scrollAnchor: string | null = null;
   /** Donanım alt sekmesi; seçili av şekline göre açılır, elle de değiştirilebilir. */
   let gearTab: FishMode = effectiveMode(app.profile);
+
+  const headerView = (p: Profile): string => `
+    <header class="harbor-top">
+      ${
+        page === 'liman'
+          ? `<div><h1 class="logo">DALYAN</h1><p class="sub">Karaköy Limanı</p></div>`
+          : `<button class="btn back-btn" data-act="page" data-arg="liman">‹ Liman</button>`
+      }
+      <div class="top-right">
+        <div class="money">${money(p.money)}</div>
+        <button class="icon-btn" data-act="panel-open" data-arg="ayarlar" aria-label="Ayarlar">⚙️</button>
+      </div>
+    </header>`;
+
+  const pageView = (p: Profile): string => {
+    switch (page) {
+      case 'liman':
+        return `
+          ${skylineView(dayTime(new Date().getHours()))}
+          ${banner ? bannerView(banner) : ''}
+          ${homeView(p, zone, input.weather)}`;
+      case 'donanim':
+        return donanimView(p, rodInfoOpen, gearTab);
+      case 'dukkan':
+        return shopView(p);
+      case 'defter':
+        return logView(p);
+      case 'akvaryum':
+        return aquariumView(p.aquarium);
+    }
+  };
+
+  const panelBody = (p: Profile, open: Panel): string => {
+    switch (open) {
+      case 'sefer':
+        return tripView(p, zone, input.weather);
+      case 'gorevler':
+        return questsView(p);
+      case 'ayarlar':
+        return settingsView(p, app.user, { authMode, authBusy, authError });
+    }
+  };
 
   const render = (): void => {
     const p = app.profile;
     const scroll = root.scrollTop;
+    const panelScroll = root.querySelector('.sheet .modal')?.scrollTop ?? 0;
+    const entering = panel !== shownPanel;
+    const body = pageView(p);
     root.innerHTML = `
       <div class="harbor">
-        <header class="harbor-top">
-          <div>
-            <h1 class="logo">DALYAN</h1>
-            <p class="sub">Karaköy Limanı</p>
-          </div>
-          <div class="top-right">
-            <div class="money">${money(p.money)}</div>
-            <button class="icon-btn" data-act="toggle-music" aria-label="Deniz sesi" aria-pressed="${p.settings.music}">${p.settings.music ? '🎵' : '🔇'}</button>
-            <button class="icon-btn account-btn" data-act="account-open" aria-label="Hesap">${accountIcon(app.user)}</button>
-          </div>
-        </header>
-        ${skylineView(dayTime(new Date().getHours()))}
-        ${banner ? bannerView(banner) : ''}
-        ${accountOpen ? accountView(p, app.user, { authMode, authBusy, authError }) : ''}
-        <nav class="tabs">
-          ${TABS.map(([id, label]) => `<button class="tab ${tab === id ? 'on' : ''}" data-act="tab" data-arg="${id}">${label}</button>`).join('')}
-        </nav>
-        <div class="tab-body">${tab === 'oyna' ? playView(p, zone, input.weather) : tab === 'donanim' ? donanimView(p, rodInfoOpen, gearTab) : tab === 'dukkan' ? shopView(p) : tab === 'akvaryum' ? aquariumView(p.aquarium) : logView(p)}</div>
-      </div>`;
+        ${headerView(p)}
+        ${page === 'liman' ? body : `<h2 class="page-title">${PAGE_TITLES[page]}</h2><div class="tab-body">${body}</div>`}
+      </div>
+      ${panel ? sheetView(PANEL_TITLES[panel], panelBody(p, panel), entering) : ''}`;
     root.scrollTop = scroll;
+    const sheet = root.querySelector('.sheet .modal');
+    if (sheet && !entering) sheet.scrollTop = panelScroll;
+    shownPanel = panel;
     stopTank();
     const tank = root.querySelector<HTMLCanvasElement>('[data-el="tank"]');
     stopTank = tank ? animateTank(tank, p.aquarium) : () => {};
-    if (scrollAnchor) {
-      const target = root.querySelector<HTMLElement>(`[data-anchor="${scrollAnchor}"]`);
-      scrollAnchor = null;
-      if (target) {
-        const top = root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - 12;
-        root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-      }
-    }
   };
 
   const commit = (next: Profile | null): boolean => {
@@ -137,7 +160,6 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
     try {
       if (authMode === 'signin') await signIn(email, password);
       else await signUp(email, password);
-      accountOpen = false;
     } catch (e) {
       authError = authErrorMessage(e);
     }
@@ -151,7 +173,6 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
     render();
     try {
       await signInWithGoogle();
-      accountOpen = false;
     } catch (e) {
       authError = authErrorMessage(e);
     }
@@ -181,12 +202,12 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
     if (finished) return;
     const p = app.profile;
     switch (act) {
-      case 'account-open':
-        accountOpen = true;
+      case 'panel-open':
+        panel = arg as Panel;
         authError = null;
         break;
-      case 'account-close':
-        accountOpen = false;
+      case 'panel-close':
+        panel = null;
         break;
       case 'account-mode':
         authMode = arg as 'signin' | 'signup';
@@ -199,21 +220,20 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         void submitGoogle();
         return;
       case 'account-signout':
-        accountOpen = false;
         void signOutUser();
         break;
       case 'invite-share':
         void submitInvite();
         return;
-      case 'tab':
-        tab = arg as Tab;
+      case 'page':
+        page = arg as Page;
         root.scrollTop = 0;
         break;
       case 'goto-gear':
-        // Donanım'a geçer ve seçili av şekline uygun bölüme (olta ya da zıpkın) kaydırır.
-        tab = 'donanim';
+        page = 'donanim';
+        panel = null;
         gearTab = effectiveMode(p);
-        scrollAnchor = 'gear-tabs';
+        root.scrollTop = 0;
         break;
       case 'gear-tab':
         gearTab = arg === 'zipkin' ? 'zipkin' : 'olta';
@@ -285,9 +305,10 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         finished = true;
         resolve({ zone, night: app.profile.night, mode: effectiveMode(app.profile) });
         return;
-      case 'toggle-music': {
-        const settings = { ...p.settings, music: !p.settings.music };
-        music.setEnabled(settings.music);
+      case 'toggle-setting': {
+        const key = arg as Setting;
+        const settings = { ...p.settings, [key]: !p.settings[key] };
+        if (key === 'music') music.setEnabled(settings.music);
         commit({ ...p, settings });
         break;
       }
@@ -319,73 +340,17 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
   };
 };
 
-function accountIcon(user: User | null): string {
-  if (!user) return '👤';
-  const letter = (user.email ?? user.displayName ?? '?').trim().charAt(0).toUpperCase();
-  return letter || '👤';
+function rodInfoView(p: Profile): string {
+  const rows = ROD_ORDER.map((id) => {
+    const r = RODS[id];
+    const dropX = (r.drop / RODS.kamis.drop).toFixed(1);
+    const owned = p.rods[id] ? '' : ` · ${money(r.price)}`;
+    return `<li><b>${r.name}</b><small>iniş ×${dropX} · çekiş ×${r.reel} · ${r.hookCapacity} iğne${r.sharkReady ? ' · köpekbalığına hazır' : ''}${owned}</small></li>`;
+  }).join('');
+  return `<ul class="rod-info">${rows}</ul>`;
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
-interface AuthState {
-  authMode: 'signin' | 'signup';
-  authBusy: boolean;
-  authError: string | null;
-}
-
-function accountView(p: Profile, user: User | null, state: AuthState): string {
-  const body = user ? loggedInView(user) : firebaseReady ? authFormView(state) : notConfiguredView();
-  return `
-    <div class="modal">
-      <div class="modal-head">
-        <b>Hesap</b>
-        <button class="icon-btn" data-act="account-close" aria-label="Kapat">✕</button>
-      </div>
-      ${body}
-      ${inviteView(p)}
-    </div>`;
-}
-
-function inviteView(p: Profile): string {
-  const r = p.referral;
-  return `
-    <div class="invite-card">
-      <div class="invite-head">🎁 Arkadaşını Davet Et</div>
-      <p class="auth-note">Linkini paylaş: arkadaşın ilk girişinde ${money(REFERRAL_WELCOME_BONUS)}, sen paylaşınca ${money(REFERRAL_SHARE_BONUS)} kazanırsın.</p>
-      <div class="invite-code">${r.code}</div>
-      <button class="btn primary" data-act="invite-share" ${r.sharedBonusClaimed ? 'disabled' : ''}>
-        ${r.sharedBonusClaimed ? 'Paylaşıldı ✓' : `Paylaş · +${money(REFERRAL_SHARE_BONUS)}`}
-      </button>
-    </div>`;
-}
-
-function loggedInView(user: User): string {
-  return `
-    <p class="auth-note">${escapeHtml(user.email ?? 'Google hesabı')} ile giriş yaptın. İlerlemen buluta kaydediliyor, başka cihazdan aynı hesapla girip devam edebilirsin.</p>
-    <button class="btn" data-act="account-signout">Çıkış Yap</button>`;
-}
-
-function notConfiguredView(): string {
-  return `<p class="auth-note">Bu oyun kopyasında bulut girişi henüz ayarlanmamış.</p>`;
-}
-
-function authFormView(state: AuthState): string {
-  const { authMode, authBusy, authError } = state;
-  return `
-    <div class="chips">
-      <button class="chip ${authMode === 'signin' ? 'on' : ''}" data-act="account-mode" data-arg="signin">Giriş</button>
-      <button class="chip ${authMode === 'signup' ? 'on' : ''}" data-act="account-mode" data-arg="signup">Kayıt Ol</button>
-    </div>
-    <label class="field">E-posta<input type="email" id="auth-email" autocomplete="email" placeholder="ornek@mail.com"></label>
-    <label class="field">Şifre<input type="password" id="auth-pass" autocomplete="${authMode === 'signin' ? 'current-password' : 'new-password'}" placeholder="En az 6 karakter"></label>
-    ${authError ? `<p class="auth-error">${escapeHtml(authError)}</p>` : ''}
-    <button class="btn primary" data-act="account-submit" ${authBusy ? 'disabled' : ''}>${authBusy ? '…' : authMode === 'signin' ? 'Giriş Yap' : 'Kayıt Ol'}</button>
-    <button class="btn" data-act="account-google" ${authBusy ? 'disabled' : ''}>Google ile devam et</button>
-    <p class="auth-note">İlerlemen bu hesaba kaydedilir; başka cihazdan aynı hesapla girip devam edebilirsin.</p>`;
-}
-
+/** Av şekli seçici (Olta / Zıpkın); Oyna ve Donanım sekmelerinde ortak. */
 function bannerView(t: TripSummary): string {
   const fresh = t.newSpecies.length > 0 ? ` · Yeni tür: ${t.newSpecies.map((id) => SPECIES[id].name).join(', ')}` : '';
   const questNote = t.questReward > 0 ? ` · 📋 +${money(t.questReward)} görev ödülü` : '';
@@ -402,129 +367,6 @@ function bannerView(t: TripSummary): string {
       </div>
       <button class="icon-btn" data-act="close-banner" aria-label="Kapat">✕</button>
     </div>`;
-}
-
-function dailyView(p: Profile): string {
-  const questLine = (q: Profile['daily']['quests'][number]): string => {
-    const label =
-      q.kind === 'species' && q.speciesId
-        ? `${SPECIES[q.speciesId].name} tut`
-        : q.kind === 'totalFish'
-          ? 'Balık tut'
-          : 'Pazardan kazan';
-    const icon = q.kind === 'species' && q.speciesId ? '🎣' : q.kind === 'totalFish' ? '🐟' : '💰';
-    const progressStr = q.kind === 'earnMoney' ? `${money(q.progress)}/${money(q.target)}` : `${q.progress}/${q.target}`;
-    return `
-      <div class="quest ${q.done ? 'done' : ''}">
-        <span class="quest-icon">${q.done ? '✅' : icon}</span>
-        <span class="quest-body"><b>${label}</b><small>${progressStr}</small></span>
-        <span class="quest-reward">+${money(q.reward)}</span>
-      </div>`;
-  };
-  return `
-    <div class="daily-card">
-      <div class="daily-head">
-        <span>📋 Günlük Görevler</span>
-        <span class="streak">🔥 ${p.daily.streak} gün</span>
-      </div>
-      ${p.daily.quests.map(questLine).join('')}
-    </div>`;
-}
-
-function zoneChips(p: Profile, selected: ZoneId): string {
-  return ZONE_ORDER.map((id, i) => {
-    const z = ZONES[id];
-    if (p.zones[id]) return `<button class="chip ${id === selected ? 'on' : ''}" data-act="zone" data-arg="${id}">${z.name}</button>`;
-    const prevOpen = i === 0 || p.zones[ZONE_ORDER[i - 1]];
-    if (!prevOpen) return `<span class="chip locked">🔒 ${z.name}</span>`;
-    return `<button class="chip buy" data-act="buy-zone" data-arg="${id}" ${canBuyZone(p, id) ? '' : 'disabled'}>🔓 ${z.name} · ${money(z.price)}</button>`;
-  }).join('');
-}
-
-function rodInfoView(p: Profile): string {
-  const rows = ROD_ORDER.map((id) => {
-    const r = RODS[id];
-    const dropX = (r.drop / RODS.kamis.drop).toFixed(1);
-    const owned = p.rods[id] ? '' : ` · ${money(r.price)}`;
-    return `<li><b>${r.name}</b><small>iniş ×${dropX} · çekiş ×${r.reel} · ${r.hookCapacity} iğne${r.sharkReady ? ' · köpekbalığına hazır' : ''}${owned}</small></li>`;
-  }).join('');
-  return `<ul class="rod-info">${rows}</ul>`;
-}
-
-/** Av şekli seçici (Olta / Zıpkın); Oyna ve Donanım sekmelerinde ortak. */
-function modeRow(p: Profile): string {
-  const mode = effectiveMode(p);
-  return `
-      <div class="row-label">Av şekli</div>
-      <div class="chips">
-        <button class="chip ${mode === 'olta' ? 'on' : ''}" data-act="mode" data-arg="olta">🎣 Olta</button>
-        ${
-          canDive(p)
-            ? `<button class="chip ${mode === 'zipkin' ? 'on' : ''}" data-act="mode" data-arg="zipkin">🤿 Zıpkın</button>`
-            : `<span class="chip locked">🔒 Zıpkın · ${p.harpoonLevel > 0 ? 'tüp al' : 'zıpkın + tüp al'}</span>`
-        }
-      </div>`;
-}
-
-function playView(p: Profile, zone: ZoneId, weatherId: WeatherId): string {
-  const weather = WEATHER[weatherId];
-  const z = ZONES[zone];
-  const line = LINES[p.line];
-  const rod = RODS[p.rod];
-  const hook = HOOKS[p.hook];
-  const boat = BOATS[p.boat];
-  const durations = FISH_SECONDS_OPTIONS.map(
-    (s) => `<button class="chip ${s === p.fishSeconds ? 'on' : ''}" data-act="duration" data-arg="${s}">${s} sn</button>`,
-  ).join('');
-  const mode = effectiveMode(p);
-  const tank = TANKS[p.tank];
-  const harpoon = HARPOONS[Math.max(1, p.harpoonSel) - 1];
-  const reach = Math.min(mode === 'zipkin' ? tank.depth : line.depth, z.depth);
-  const badges = (
-    mode === 'zipkin'
-      ? [
-          { icon: harpoon.icon, text: harpoon.name },
-          { icon: '🎯', text: `${harpoon.ammo} zıpkın` },
-          { icon: tank.icon, text: tank.name },
-          { icon: '📏', text: `${reach} m` },
-          { icon: boat.icon, text: `kova ${boat.capacity}` },
-        ]
-      : [
-          { icon: rod.icon, text: rod.name },
-          { icon: line.icon, text: `${reach} m` },
-          { icon: hook.icon, text: hook.name },
-          { icon: boat.icon, text: `kova ${boat.capacity}` },
-        ]
-  )
-    .map((b) => `<span class="gear-badge"><span class="emoji">${b.icon}</span>${b.text}</span>`)
-    .join('');
-
-  return `
-    <section class="mode mode-olta">
-      <button class="gear-shortcut" data-act="goto-gear">
-        <span class="gear-shortcut-icon">⚙️</span>
-        <span class="gear-shortcut-body"><b>Donanım</b><small>${mode === 'zipkin' ? `${harpoon.name} · ${tank.name}` : `${rod.name} · ${line.name}`}</small></span>
-        <span class="gear-shortcut-go">›</span>
-      </button>
-      <div class="mode-head">
-        <span class="mode-icon">🎣</span>
-        <div><h3>Olta</h3><p>Tekneyle açıl. Küçük balıklar sığda, büyükler derinde.</p></div>
-      </div>
-      ${dailyView(p)}
-      ${modeRow(p)}
-      <div class="row-label">Bölge</div>
-      <div class="chips wrap">${zoneChips(p, zone)}</div>
-      <div class="row-label">Zaman</div>
-      <div class="chips">
-        <button class="chip ${p.night ? '' : 'on'}" data-act="night" data-arg="0">☀️ Gündüz</button>
-        <button class="chip ${p.night ? 'on' : ''}" data-act="night" data-arg="1">${NIGHT.icon} Gece</button>
-      </div>
-      <div class="row-label">Süre</div>
-      <div class="chips">${durations}</div>
-      <p class="forecast ${weather.id}">${weather.icon} Hava: <b>${weather.name}</b>. ${weather.desc}${p.night ? `<br>${NIGHT.icon} ${NIGHT.desc}` : ''}</p>
-      <div class="gear-summary">${badges}<button class="link-btn" data-act="goto-gear">Donanımı düzenle</button></div>
-      <button class="btn primary" data-act="play">Oltayı At</button>
-    </section>`;
 }
 
 function donanimView(p: Profile, rodInfoOpen: boolean, gearTab: FishMode): string {
@@ -576,7 +418,7 @@ function donanimView(p: Profile, rodInfoOpen: boolean, gearTab: FishMode): strin
     .map((id) => `<div class="bait-chip" data-drag-bait="${id}">${BAITS[id].icon} ${BAITS[id].name}</div>`)
     .join('');
   const subtabs = `
-    <nav class="tabs subtabs" data-anchor="gear-tabs">
+    <nav class="tabs">
       <button class="tab ${gearTab === 'olta' ? 'on' : ''}" data-act="gear-tab" data-arg="olta">🎣 Olta</button>
       <button class="tab ${gearTab === 'zipkin' ? 'on' : ''}" data-act="gear-tab" data-arg="zipkin">🤿 Zıpkın</button>
     </nav>`;
@@ -590,7 +432,7 @@ function donanimView(p: Profile, rodInfoOpen: boolean, gearTab: FishMode): strin
     <div class="row-label">Zıpkın</div>
     ${harpoons ? `<div class="gear-grid">${harpoons}</div>` : '<p class="rig-note">Dükkândan zıpkın al.</p>'}
     <div class="row-label">Dalış tüpü</div>
-    ${tanks ? `<div class="gear-grid">${tanks}</div>` : '<p class="rig-note">Dükkândan tüp al; sonra Oyna sekmesinden zıpkınla dalabilirsin.</p>'}
+    ${tanks ? `<div class="gear-grid">${tanks}</div>` : '<p class="rig-note">Dükkândan tüp al; sonra limanda sefer ayarlarından zıpkını seç.</p>'}
     ${boatBlock}`;
   }
   return `
