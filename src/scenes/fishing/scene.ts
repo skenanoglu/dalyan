@@ -9,7 +9,8 @@ import { Controls } from './controls';
 import { FishingRenderer } from './draw';
 import { FishingSfx } from './sfx';
 import { tutorialHint } from './tutorial';
-import { FLOCK_SECONDS, FishingWorld, SURFACE, W } from './world';
+import { FLOCK_SECONDS, FishingWorld, SURFACE } from './world';
+import { portraitHeight, viewport } from './viewport';
 import { music } from '../../app/music';
 
 /** Seçilen bölgede olta: tutulanlar kovaya girer, süre bitince kova pazara gider. */
@@ -90,7 +91,9 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   const tank = TANKS[input.tank ?? 'mini'];
   const world = new FishingWorld({
     zone: input.zone,
-    viewHeight: (cssH * W) / cssW,
+    viewWidth: viewport(cssW, cssH).width,
+    viewHeight: viewport(cssW, cssH).height,
+    depthHeight: portraitHeight(cssW, cssH),
     misinaM: line.depth,
     inisHizi: rod.drop,
     makara: rod.reel,
@@ -146,9 +149,10 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     const dpr = Math.min(window.devicePixelRatio || 1, lowQuality ? 1 : 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
-    scale = canvas.width / W;
-    world.setViewHeight((cssH * W) / cssW);
-    topInset = (el('hud').getBoundingClientRect().height * W) / cssW;
+    const view = viewport(cssW, cssH);
+    scale = canvas.width / view.width;
+    world.setViewSize(view.width, view.height);
+    topInset = (el('hud').getBoundingClientRect().height * view.width) / cssW;
   };
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
@@ -200,7 +204,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
 
   const onCanvasTouch = (e: PointerEvent): void => {
     if (paused || world.over) return;
-    const toWorld = W / cssW;
+    const toWorld = world.width / cssW;
     world.scareGull(e.offsetX * toWorld, e.offsetY * toWorld + world.camY);
   };
   canvas.addEventListener('pointerdown', onCanvasTouch);

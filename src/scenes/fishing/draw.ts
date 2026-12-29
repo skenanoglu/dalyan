@@ -1,5 +1,5 @@
 import type { BoatId } from '../../app/types';
-import { SURFACE, TAU, W, clamp, lerp, type Fish, type FishingWorld, type HookPoint } from './world';
+import { SURFACE, TAU, clamp, lerp, type Fish, type FishingWorld, type HookPoint } from './world';
 import { drawCatchable } from './fishart';
 import { NIGHT } from '../../app/weather';
 
@@ -89,6 +89,7 @@ export class FishingRenderer {
   private sky: Strip | null = null;
   private seabed: Strip | null = null;
   private builtScale = 0;
+  private builtWidth = 0;
   private waterGrad: CanvasGradient | null = null;
   private rayGrad: CanvasGradient | null = null;
   private surfaceGrad: CanvasGradient | null = null;
@@ -97,7 +98,7 @@ export class FishingRenderer {
   private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   draw(g: Ctx, w: FishingWorld, o: DrawOptions): void {
-    if (this.builtScale !== o.scale) this.build(w, o.scale);
+    if (this.builtScale !== o.scale || this.builtWidth !== w.width) this.build(w, o.scale);
 
     const jitter = this.reducedMotion ? 0 : w.shake;
     const dx = Math.sin(w.T * 71) * jitter;
@@ -134,7 +135,7 @@ export class FishingRenderer {
     }
     if (w.flash > 0) {
       g.fillStyle = `rgba(235,240,255,${w.flash * 0.55})`;
-      g.fillRect(0, 0, W, w.H);
+      g.fillRect(0, 0, w.width, w.H);
     }
     if (w.camY > 4) this.surfaceStrip(g, w, o.topInset);
   }
@@ -142,23 +143,23 @@ export class FishingRenderer {
   // ---------- Arka plan önbelleği ----------
   private strip(w: FishingWorld, scale: number, worldY: number, height: number, paint: (g: Ctx) => void): Strip {
     const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(W * scale));
+    c.width = Math.max(1, Math.round(w.width * scale));
     c.height = Math.max(1, Math.round(height * scale));
     const g = c.getContext('2d')!;
     g.setTransform(scale, 0, 0, scale, 0, -worldY * scale);
     paint(g);
-    void w;
     return { c, y: worldY, h: height };
   }
 
   private build(w: FishingWorld, scale: number): void {
-    this.sky = this.strip(w, scale, 0, SKY_H, (g) => this.skyStatic(g));
+    this.sky = this.strip(w, scale, 0, SKY_H, (g) => this.skyStatic(g, w));
     this.seabed = this.strip(w, scale, w.tabanY - SEABED_ABOVE, SEABED_ABOVE + SEABED_BELOW, (g) => this.seabedStatic(g, w));
     this.waterGrad = null;
     this.rayGrad = null;
     this.surfaceGrad = null;
     this.fishGrads.clear();
     this.builtScale = scale;
+    this.builtWidth = w.width;
   }
 
   private background(g: Ctx, w: FishingWorld): void {
@@ -169,25 +170,25 @@ export class FishingRenderer {
       this.waterGrad.addColorStop(1, '#073556');
     }
     g.fillStyle = this.waterGrad;
-    g.fillRect(0, SURFACE + 6, W, Math.max(w.worldH, w.tabanY + SEABED_BELOW) - SURFACE - 6);
-    if (this.sky) g.drawImage(this.sky.c, 0, this.sky.y, W, this.sky.h);
-    if (this.seabed) g.drawImage(this.seabed.c, 0, this.seabed.y, W, this.seabed.h);
+    g.fillRect(0, SURFACE + 6, w.width, Math.max(w.worldH, w.tabanY + SEABED_BELOW) - SURFACE - 6);
+    if (this.sky) g.drawImage(this.sky.c, 0, this.sky.y, w.width, this.sky.h);
+    if (this.seabed) g.drawImage(this.seabed.c, 0, this.seabed.y, w.width, this.seabed.h);
     // Tabanın altı ekranda görünürse kumla doldur
     const below = w.tabanY + SEABED_BELOW;
     if (w.camY + w.H > below) {
       g.fillStyle = '#a88d55';
-      g.fillRect(0, below - 1, W, w.camY + w.H - below + 2);
+      g.fillRect(0, below - 1, w.width, w.camY + w.H - below + 2);
     }
   }
 
-  private skyStatic(g: Ctx): void {
+  private skyStatic(g: Ctx, w: FishingWorld): void {
     const grad = g.createLinearGradient(0, 0, 0, SURFACE);
     grad.addColorStop(0, '#5fb4ec');
     grad.addColorStop(1, '#cdeeff');
     g.fillStyle = grad;
-    g.fillRect(0, 0, W, SKY_H);
+    g.fillRect(0, 0, w.width, SKY_H);
 
-    const sx = W - 110;
+    const sx = w.width - 110;
     const sy = 70;
     const sun = g.createRadialGradient(sx, sy, 10, sx, sy, 80);
     sun.addColorStop(0, 'rgba(255,250,210,1)');
@@ -264,8 +265,8 @@ export class FishingRenderer {
     g.fillStyle = '#3db3e3';
     g.beginPath();
     g.moveTo(0, SURFACE + 8);
-    for (let x = 0; x <= W; x += 8) g.lineTo(x, w.waveY(x));
-    g.lineTo(W, SURFACE + 8);
+    for (let x = 0; x <= w.width; x += 8) g.lineTo(x, w.waveY(x));
+    g.lineTo(w.width, SURFACE + 8);
     g.closePath();
     g.fill();
 
@@ -279,7 +280,7 @@ export class FishingRenderer {
       this.rayGrad.addColorStop(1, 'rgba(255,255,255,0)');
     }
     g.fillStyle = this.rayGrad;
-    for (let i = 0, n = Math.ceil(W / 180); i < n; i++) {
+    for (let i = 0, n = Math.ceil(w.width / 180); i < n; i++) {
       const x = 70 + i * 180 + Math.sin(w.T * 0.35 + i * 1.7) * 30;
       g.beginPath();
       g.moveTo(x - 18, SURFACE);
@@ -299,8 +300,8 @@ export class FishingRenderer {
     g.fillStyle = grad;
     g.beginPath();
     g.moveTo(0, bottom);
-    for (let x = 0; x <= W; x += 10) g.lineTo(x, w.seabedY(x));
-    g.lineTo(W, bottom);
+    for (let x = 0; x <= w.width; x += 10) g.lineTo(x, w.seabedY(x));
+    g.lineTo(w.width, bottom);
     g.closePath();
     g.fill();
 
@@ -310,7 +311,7 @@ export class FishingRenderer {
       g.ellipse(r.x, w.seabedY(r.x) + 4, r.w, r.h, 0, Math.PI, 0);
       g.fill();
     }
-    const sx = Math.round(W * 0.75);
+    const sx = Math.round(w.width * 0.75);
     drawStar(g, sx, w.seabedY(sx) + 8, 11, 5, 5, '#f39c4a');
     drawStar(g, 150, w.seabedY(150) + 9, 8, 3.5, 5, '#e8676b');
   }
@@ -872,15 +873,15 @@ export class FishingRenderer {
     g.fillStyle = this.surfaceGrad;
     g.beginPath();
     g.moveTo(0, SURFACE + 34);
-    for (let x = 0; x <= W; x += 8) g.lineTo(x, w.waveY(x));
-    g.lineTo(W, SURFACE + 34);
+    for (let x = 0; x <= w.width; x += 8) g.lineTo(x, w.waveY(x));
+    g.lineTo(w.width, SURFACE + 34);
     g.closePath();
     g.fill();
 
     g.strokeStyle = 'rgba(255,255,255,.7)';
     g.lineWidth = 2;
     g.beginPath();
-    for (let x = 0; x <= W; x += 8) {
+    for (let x = 0; x <= w.width; x += 8) {
       if (x === 0) g.moveTo(x, w.waveY(x));
       else g.lineTo(x, w.waveY(x));
     }
@@ -928,12 +929,12 @@ export class FishingRenderer {
     const d = w.weather.dim;
     if (d <= 0) return;
     g.fillStyle = `rgba(40,50,70,${d})`;
-    g.fillRect(0, 0, W, SURFACE + 8);
+    g.fillRect(0, 0, w.width, SURFACE + 8);
     if (!w.weather.lightning) return;
     // Fırtına bulutları
     g.fillStyle = 'rgba(58,64,78,0.92)';
     for (let i = 0; i < 5; i++) {
-      const x = ((i * 150 + w.T * 14) % (W + 260)) - 130;
+      const x = ((i * 150 + w.T * 14) % (w.width + 260)) - 130;
       const y = 30 + (i % 2) * 28;
       circle(g, x, y, 34);
       circle(g, x + 36, y - 12, 42);
@@ -945,7 +946,7 @@ export class FishingRenderer {
     const m = w.weather.murk;
     if (m <= 0) return;
     g.fillStyle = `rgba(28,58,66,${m * 0.55})`;
-    g.fillRect(0, SURFACE + 6, W, Math.max(w.worldH, w.tabanY + SEABED_BELOW) - SURFACE);
+    g.fillRect(0, SURFACE + 6, w.width, Math.max(w.worldH, w.tabanY + SEABED_BELOW) - SURFACE);
   }
 
   private rain(g: Ctx, w: FishingWorld): void {
@@ -1033,15 +1034,15 @@ export class FishingRenderer {
   private surfaceStrip(g: Ctx, w: FishingWorld, top: number): void {
     const h = 30;
     g.fillStyle = 'rgba(8,52,84,.82)';
-    g.fillRect(0, top, W, h);
+    g.fillRect(0, top, w.width, h);
     g.strokeStyle = 'rgba(255,255,255,.45)';
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(0, top + h);
-    g.lineTo(W, top + h);
+    g.lineTo(w.width, top + h);
     g.stroke();
 
-    const bx = clamp(w.boat.x, 24, W - 24);
+    const bx = clamp(w.boat.x, 24, w.width - 24);
     g.fillStyle = '#c0392b';
     g.beginPath();
     g.moveTo(bx - 17, top + h - 21);
@@ -1056,7 +1057,7 @@ export class FishingRenderer {
     g.lineWidth = 1.2;
     g.beginPath();
     g.moveTo(bx + 11, top + h - 9);
-    g.lineTo(clamp(w.focus().x, 0, W), top + h);
+    g.lineTo(clamp(w.focus().x, 0, w.width), top + h);
     g.stroke();
   }
 }

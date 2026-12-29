@@ -621,8 +621,18 @@ button:disabled { cursor: default; opacity: 0.45; }
 @keyframes soar { to { transform: translate(90px, 10px); } }
 
 /* Geniş ekran: liman tek sütun halinde genişler; olta sahnesi dikey oyun alanı olarak kalır. */
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   #app:has(.harbor) { max-width: 860px; }
   .harbor > .skyline { flex: none; height: auto; }
+  .harbor > .skyline svg { display: block; width: 100%; height: auto; }
+}
+
+/* Yatay ekran: olta sahnesi tüm genişliği kullanır. */
+@media (orientation: landscape) {
+  #app:has(.fishing) { max-width: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #app:has(.harbor) { max-width: 760px; }
+  .harbor > .skyline { flex: none; align-self: center; width: min(100%, 420px); height: auto; }
   .harbor > .skyline svg { display: block; width: 100%; height: auto; }
 }

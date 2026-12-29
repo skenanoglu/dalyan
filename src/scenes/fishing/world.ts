@@ -126,6 +126,10 @@ const TENSION_RELAX = 0.75;
 
 export interface WorldOptions {
   zone: ZoneId;
+  /** Ekranın dünya birimindeki genişliği; dikey ekranda W. */
+  viewWidth?: number;
+  /** Su derinliğini belirleyen yükseklik; verilmezse viewHeight. */
+  depthHeight?: number;
   /** Ekranın dünya birimindeki yüksekliği. */
   viewHeight: number;
   misinaM: number;
@@ -172,7 +176,9 @@ export class FishingWorld {
   readonly tabanY: number;
   readonly worldH: number;
   readonly pxMetre: number;
-  readonly maxFish: number;
+  maxFish: number;
+  width: number;
+  private readonly baseFish: number;
   readonly totalTime: number;
   readonly misinaM: number;
   readonly inisHizi: number;
@@ -251,11 +257,14 @@ export class FishingWorld {
     this.zoneName = zone.name;
     this.zoneMetre = zone.depth;
     this.H = o.viewHeight;
-    const depthPx = Math.max(ZONE_DEPTH_PX[o.zone], Math.round(o.viewHeight - SURFACE - 70));
+    const depthPx = Math.max(ZONE_DEPTH_PX[o.zone], Math.round((o.depthHeight ?? o.viewHeight) - SURFACE - 70));
     this.tabanY = SURFACE + depthPx;
     this.worldH = Math.max(o.viewHeight, this.tabanY + 40);
     this.pxMetre = (depthPx - 40) / zone.depth;
-    this.maxFish = Math.max(6, Math.round(zone.maxFish * PORTRAIT_DENSITY));
+    this.baseFish = Math.max(6, Math.round(zone.maxFish * PORTRAIT_DENSITY));
+    this.width = o.viewWidth ?? W;
+    this.maxFish = this.fishLimit();
+    this.boat.x = this.width / 2 - 60;
     this.totalTime = o.duration > 0 ? o.duration : BASE_TIME;
     this.timeLeft = this.totalTime;
     this.lastTick = this.totalTime;
@@ -355,23 +364,35 @@ export class FishingWorld {
     return Math.min(this.seabedY(this.hook.x) - 28, SURFACE + this.misinaM * this.pxMetre);
   }
 
-  setViewHeight(h: number): void {
-    this.H = h;
+  /** Ekran döndüğünde ya da boyutu değiştiğinde dünyayı yeni görünüme uydurur. */
+  setViewSize(width: number, height: number): void {
+    this.H = height;
+    if (width === this.width) return;
+    this.width = width;
+    this.maxFish = this.fishLimit();
+    this.boat.x = clamp(this.boat.x, 90, width - 90);
+    this.diver.x = clamp(this.diver.x, 20, width - 20);
+    this.scatterDecor();
+  }
+
+  /** Geniş suda aynı kalabalık hissi için sınır genişlikle büyür. */
+  private fishLimit(): number {
+    return Math.round(this.baseFish * clamp(this.width / W, 1, 2));
   }
 
   private scatterDecor(): void {
-    const k = W / 960;
-    this.clouds = Array.from({ length: Math.round(6 * k) }, () => ({ x: this.rand(0, W), y: this.rand(25, 110), s: this.rand(0.6, 1.1), v: this.rand(6, 16) }));
-    this.birds = Array.from({ length: 3 }, () => ({ x: this.rand(0, W), y: this.rand(40, 120), v: this.rand(25, 45), p: this.rand(0, 6) }));
+    const k = this.width / 960;
+    this.clouds = Array.from({ length: Math.round(6 * k) }, () => ({ x: this.rand(0, this.width), y: this.rand(25, 110), s: this.rand(0.6, 1.1), v: this.rand(6, 16) }));
+    this.birds = Array.from({ length: 3 }, () => ({ x: this.rand(0, this.width), y: this.rand(40, 120), v: this.rand(25, 45), p: this.rand(0, 6) }));
     this.weeds = Array.from({ length: Math.round(14 * k) }, () => ({
-      x: this.rand(10, W - 10),
+      x: this.rand(10, this.width - 10),
       h: this.rand(40, 110),
       c: this.pick(['#2e8b57', '#3aa55d', '#1f7a4a', '#58b368']),
       w: this.rand(4, 7),
       p: this.rand(0, 6),
     }));
     this.rocks = Array.from({ length: Math.round(7 * k) }, () => ({
-      x: this.rand(0, W),
+      x: this.rand(0, this.width),
       w: this.rand(25, 60),
       h: this.rand(15, 30),
       c: this.pick(['#5b6770', '#6d7a84', '#4f5a62']),
@@ -445,7 +466,7 @@ export class FishingWorld {
     const t = chosen[0];
     const dir: 1 | -1 = this.rnd() < 0.5 ? 1 : -1;
     const baseY = this.metreToY(this.rand(chosen[2], chosen[3]));
-    const x = anywhere ? this.rand(60, W - 60) : dir > 0 ? -t.len : W + t.len;
+    const x = anywhere ? this.rand(60, this.width - 60) : dir > 0 ? -t.len : this.width + t.len;
     this.fishes.push({ t, x, y: baseY, baseY, dir, speed: this.rand(t.speed[0], t.speed[1]) * this.weather.fishSpeed, phase: this.rand(0, 10), caught: false, cool: 0 });
   }
 
@@ -456,7 +477,7 @@ export class FishingWorld {
   }
 
   popup(x: number, y: number, str: string, color: string, size = 22): void {
-    this.popups.push({ x: clamp(x, 110, W - 110), y, str, color, size, life: 1.4 });
+    this.popups.push({ x: clamp(x, 110, this.width - 110), y, str, color, size, life: 1.4 });
   }
 
   splashAt(x: number, strong: boolean): void {
@@ -542,8 +563,8 @@ export class FishingWorld {
     // Fırtınada rüzgâr tekneyi iter; oyuncu ters yöne sürerek dengeler.
     b.vx += this.windDir * this.weather.drift * dt;
     b.x += b.vx * dt;
-    if (b.x < 90 || b.x > W - 90) {
-      b.x = clamp(b.x, 90, W - 90);
+    if (b.x < 90 || b.x > this.width - 90) {
+      b.x = clamp(b.x, 90, this.width - 90);
       b.vx = 0;
     }
     b.tilt = clamp(-b.vx / 1800, -0.12, 0.12) + Math.sin(this.T * 1.7) * 0.025;
@@ -700,7 +721,7 @@ export class FishingWorld {
     const tvy = d.stun > 0 ? -40 : iy * sp * 0.85;
     d.vx += (tvx - d.vx) * Math.min(1, dt * 5);
     d.vy += (tvy - d.vy) * Math.min(1, dt * 5);
-    d.x = clamp(d.x + d.vx * dt, 20, W - 20);
+    d.x = clamp(d.x + d.vx * dt, 20, this.width - 20);
     d.y = clamp(d.y + d.vy * dt, SURFACE + 8, Math.max(SURFACE + 8, this.diverFloor()));
 
     if (prevY < SURFACE + 20 && d.y >= SURFACE + 20) {
@@ -739,7 +760,7 @@ export class FishingWorld {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
-      let done = s.life <= 0 || s.x < -20 || s.x > W + 20 || s.y < SURFACE;
+      let done = s.life <= 0 || s.x < -20 || s.x > this.width + 20 || s.y < SURFACE;
       if (!done) {
         for (const f of this.fishes) {
           // zıpkın çöpe ve denizanasına takılmaz
@@ -841,7 +862,7 @@ export class FishingWorld {
     this.flockTimer -= dt;
     if (this.flockTimer > 0) return;
     this.flockTimer = this.rand(22, 35);
-    this.gatherShoal(this.rand(120, W - 120));
+    this.gatherShoal(this.rand(120, this.width - 120));
   }
 
   private gatherShoal(x: number): void {
@@ -929,14 +950,14 @@ export class FishingWorld {
       } else {
         g.x += g.dir * 170 * dt;
         g.y -= 110 * dt;
-        if (g.x < -60 || g.x > W + 60 || g.y < -40) this.gulls.splice(i, 1);
+        if (g.x < -60 || g.x > this.width + 60 || g.y < -40) this.gulls.splice(i, 1);
       }
     }
   }
 
   private spawnGull(): void {
     const dir: 1 | -1 = this.rnd() < 0.5 ? 1 : -1;
-    this.gulls.push({ x: dir > 0 ? -40 : W + 40, y: SURFACE - 120, phase: 'in', t: 0, cx: this.rand(-60, 60), target: null, carry: null, dir });
+    this.gulls.push({ x: dir > 0 ? -40 : this.width + 40, y: SURFACE - 120, phase: 'in', t: 0, cx: this.rand(-60, 60), target: null, carry: null, dir });
   }
 
   private releaseFish(h: HookPoint): void {
@@ -1040,7 +1061,7 @@ export class FishingWorld {
       if (f.t.joker && this.rnd() < dt * 5) {
         this.particles.push({ x: f.x + this.rand(-15, 15), y: f.y + this.rand(-8, 8), vx: 0, vy: -20, g: 0, life: 0.6, r: 2, col: '255,230,120', star: true });
       }
-      const outX = (f.dir > 0 && f.x > W + f.t.len) || (f.dir < 0 && f.x < -f.t.len);
+      const outX = (f.dir > 0 && f.x > this.width + f.t.len) || (f.dir < 0 && f.x < -f.t.len);
       const farY = Math.abs(f.y - (this.camY + this.H / 2)) > this.H * 1.1;
       if (outX || farY) this.fishes.splice(i, 1);
     }
@@ -1064,7 +1085,7 @@ export class FishingWorld {
     if (wx.rain > 0) {
       const n = wx.rain * dt;
       const count = Math.floor(n) + (this.rnd() < n % 1 ? 1 : 0);
-      for (let i = 0; i < count; i++) this.drops.push({ x: this.rand(-40, W + 60), y: this.rand(-20, 20), v: this.rand(650, 900) });
+      for (let i = 0; i < count; i++) this.drops.push({ x: this.rand(-40, this.width + 60), y: this.rand(-20, 20), v: this.rand(650, 900) });
     }
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
@@ -1080,14 +1101,14 @@ export class FishingWorld {
   private updateEffects(dt: number): void {
     for (const c of this.clouds) {
       c.x += c.v * dt;
-      if (c.x > W + 80) {
+      if (c.x > this.width + 80) {
         c.x = -120;
         c.y = this.rand(25, 110);
       }
     }
     for (const b of this.birds) {
       b.x += b.v * dt;
-      if (b.x > W + 30) {
+      if (b.x > this.width + 30) {
         b.x = -30;
         b.y = this.rand(40, 120);
       }
