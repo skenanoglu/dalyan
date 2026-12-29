@@ -1,6 +1,6 @@
 import './market.css';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
-import type { Catch, MarketIn, MarketOut, SpeciesId } from '../../app/types';
+import type { Catch, MarketIn, MarketOut, SaleLine, SpeciesId } from '../../app/types';
 import { SPECIES } from '../../app/species';
 import { ZONES } from '../../app/zones';
 import { VARIETY_MAX, sellCatch, varietyMultiplier } from '../../app/progress';
@@ -45,36 +45,44 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
   let raf = 0;
   let catState: 'none' | 'walking' | 'gone' = 'none';
 
-  const receipt = (animate: boolean): string => {
-    const rows = sale.lines
-      .map((l, i) => {
-        const s = SPECIES[l.sp];
-        return `
-          <li class="${l.total < 0 ? 'junk' : ''}" data-sp="${l.sp}" style="--i:${animate ? i : 0}">
-            <canvas data-icon="${l.sp}" aria-hidden="true"></canvas>
-            <span>${s.name}<small>${l.count} × ${money(Math.abs(l.price))}</small></span>
-            <b>${signedMoney(l.total)}</b>
-            ${canKeep(app.profile.aquarium, l.sp) ? `<button class="bz-keep" data-act="keep" data-arg="${l.sp}" aria-label="${s.name} akvaryuma koy">🐠</button>` : ''}
-          </li>`;
-      })
-      .join('');
-    const next = varietyMultiplier(sale.varieties + 1);
-    const tip =
-      sale.varieties === 0
-        ? 'Kova boş kaldı. Bir dahaki sefere!'
-        : sale.multiplier < VARIETY_MAX
-          ? `Bir çeşit daha getirseydin çarpan ${times(next)} olurdu.`
-          : 'En yüksek çeşit bonusu! Tebrikler.';
-    const d = animate ? sale.lines.length : 0;
+  const stallCard = (line: SaleLine, order: number): string => {
+    const { name } = SPECIES[line.sp];
     return `
-      ${rows ? `<ul class="receipt">${rows}</ul>` : '<p class="bz-empty">Tezgâh boş.</p>'}
-      <div class="bz-totals" style="--i:${d}">
-        <span>Balıklar</span><b>${money(sale.base)}</b>
-        <span>Çeşit bonusu <small>${sale.varieties} tür · ${times(sale.multiplier)}</small></span><b class="pos">+${money(sale.bonus)}</b>
-        ${sale.penalty > 0 ? `<span>Çöp cezası</span><b class="neg">−${money(sale.penalty)}</b>` : ''}
-        <span class="total">Kazanç</span><b class="total" data-el="earned">${money(animate ? 0 : sale.earned)}</b>
-      </div>
-      <p class="bz-tip" style="--i:${d + 1}">${tip}</p>`;
+      <li class="${line.total < 0 ? 'junk' : ''}" data-sp="${line.sp}" style="--i:${order}">
+        <span class="bz-count">×${line.count}</span>
+        ${canKeep(app.profile.aquarium, line.sp) ? `<button class="bz-keep" data-act="keep" data-arg="${line.sp}" aria-label="${name} akvaryuma koy">🐠</button>` : ''}
+        <canvas data-icon="${line.sp}" aria-hidden="true"></canvas>
+        <span class="bz-name">${name}<small>tanesi ${money(Math.abs(line.price))}</small></span>
+        <b>${signedMoney(line.total)}</b>
+      </li>`;
+  };
+
+  const varietyTip = (): string => {
+    if (sale.varieties === 0) return 'Kova boş kaldı. Bir dahaki sefere!';
+    if (sale.multiplier >= VARIETY_MAX) return 'En yüksek çeşit bonusu! Tebrikler.';
+    return `Bir çeşit daha getirseydin çarpan ${times(varietyMultiplier(sale.varieties + 1))} olurdu.`;
+  };
+
+  const receipt = (animate: boolean): string => {
+    const cards = sale.lines.map((line, i) => stallCard(line, animate ? i : 0)).join('');
+    const fill = Math.round(((sale.multiplier - 1) / (VARIETY_MAX - 1)) * 100);
+    return `
+      <section class="bz-hero">
+        <small>KAZANÇ</small>
+        <strong data-el="earned">${money(animate ? 0 : sale.earned)}</strong>
+        <div class="bz-sums">
+          <span>Balıklar <b>${money(sale.base)}</b></span>
+          <span class="pos">Bonus <b>+${money(sale.bonus)}</b></span>
+          ${sale.penalty > 0 ? `<span class="neg">Çöp <b>−${money(sale.penalty)}</b></span>` : ''}
+        </div>
+        <div class="bz-variety">
+          <span>${sale.varieties} tür</span>
+          <div class="bz-meter"><i style="width:${fill}%"></i></div>
+          <b>${times(sale.multiplier)}</b>
+        </div>
+        <p class="bz-tip">${varietyTip()}</p>
+      </section>
+      ${cards ? `<ul class="bz-stall">${cards}</ul>` : '<p class="bz-empty">Tezgâh boş.</p>'}`;
   };
 
   root.innerHTML = `
@@ -84,9 +92,13 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
         <p>${where}</p>
       </header>
       <div class="bz-body" data-el="body">${receipt(true)}</div>
-      <p class="bz-cat-note" data-el="note" hidden></p>
-      ${best ? `<button class="btn bz-share" data-act="share">📸 ${best.cm} cm ${SPECIES[best.sp].name} · Paylaş</button>` : ''}
-      <button class="btn primary bz-done" data-act="done" style="--i:${sale.lines.length + 1}">Limana Dön</button>
+      <footer class="bz-actions">
+        <p class="bz-cat-note" data-el="note" hidden></p>
+        <div class="bz-buttons">
+          ${best ? `<button class="btn bz-share" data-act="share" aria-label="${best.cm} cm ${SPECIES[best.sp].name} av kartını paylaş">📸 ${best.cm} cm</button>` : ''}
+          <button class="btn primary bz-done" data-act="done">Limana Dön</button>
+        </div>
+      </footer>
       <button class="bz-cat" data-act="shoo" aria-label="Kediyi kovala" hidden>🐈</button>
     </div>`;
 
@@ -157,8 +169,9 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
     if (!row) return;
     catState = 'walking';
     doneBtn.disabled = true;
-    const box = root.querySelector('.bazaar') as HTMLElement;
+    row.scrollIntoView({ block: 'center' });
     const rowTop = row.offsetTop + row.offsetHeight / 2 - 22;
+    const rowMiddle = row.offsetLeft + row.offsetWidth / 2 - 24;
     cat.style.top = `${rowTop}px`;
     cat.style.left = '-56px';
     cat.hidden = false;
@@ -166,7 +179,7 @@ export const marketScene: SceneFactory<MarketIn, MarketOut> = (root, input, app)
     // Bir kare sonra hedefe yürümeye başlasın ki geçiş animasyonu çalışsın.
     requestAnimationFrame(() => {
       cat.style.transition = `left ${CAT_WALK_MS}ms linear`;
-      cat.style.left = `${Math.max(40, box.clientWidth - 90)}px`;
+      cat.style.left = `${rowMiddle}px`;
     });
     timers.push(
       window.setTimeout(() => {

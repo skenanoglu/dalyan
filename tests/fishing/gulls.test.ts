@@ -6,6 +6,18 @@ const idle = { left: false, right: false, up: false, down: false };
 const create = (calmGulls = false): FishingWorld =>
   new FishingWorld({ zone: 'kiyi', viewHeight: 900, misinaM: 20, inisHizi: 200, makara: 1, duration: 90, baitLikes: [], random: () => 0.5, calmGulls });
 
+describe('kovadan bırakma', () => {
+  it('balığı eksiltir, çöpü bırakmaz', () => {
+    const w = create();
+    Object.assign(w.catch, { hamsi: 2, cizme: 1 });
+    expect(w.release('hamsi')).toBe(true);
+    expect(w.release('hamsi')).toBe(true);
+    expect(w.release('hamsi')).toBe(false);
+    expect(w.release('cizme')).toBe(false);
+    expect(w.catch).toEqual({ cizme: 1 });
+  });
+});
+
 describe('martılar', () => {
   it('dokununca kaçar', () => {
     const w = create();
@@ -22,6 +34,19 @@ describe('martılar', () => {
     w.update(0.01, idle);
     expect(w.flock).not.toBeNull();
     expect(w.fishes.length).toBeGreaterThan(before);
+  });
+
+  it('sürü ekran dışından gelir ve martılar onunla ilerler', () => {
+    const w = create();
+    w.fishes.length = 0;
+    w.flockTimer = 0;
+    w.update(0.01, idle);
+    const shoal = w.fishes.filter((f) => f.t.key === 'istavrit');
+    expect(shoal.length).toBeGreaterThan(0);
+    expect(shoal.every((f) => f.x < 0 || f.x > w.width)).toBe(true);
+    const start = w.flock!.x;
+    w.update(0.5, idle);
+    expect(Math.abs(w.flock!.x - start)).toBeGreaterThan(0);
   });
 
   it.each([

@@ -1,10 +1,11 @@
 import './fishing.css';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
-import type { FishingIn, FishingOut } from '../../app/types';
+import type { FishingIn, FishingOut, SpeciesId } from '../../app/types';
 import { BOATS, HOOKS, LINES, RODS, TANKS, harpoonAmmo, unionBaitLikes } from '../../app/gear';
 import { NIGHT, WEATHER } from '../../app/weather';
 import { catchCount } from '../../app/catch';
 import { catchListHtml } from '../../ui/catch-list';
+import { SPECIES } from '../../app/species';
 import { Controls } from './controls';
 import { FishingRenderer } from './draw';
 import { FishingSfx } from './sfx';
@@ -24,11 +25,15 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       <header class="f-hud" data-el="hud">
         <div class="f-chip" data-el="timeChip"><b data-el="time"></b><small>SN</small></div>
         <div class="f-zone"><b data-el="zone"></b><em data-el="weather"></em><small data-el="depth"></small></div>
-        <div class="f-chip" data-el="bucketChip"><b data-el="bucket">0</b><small>KOVA</small></div>
+        <button class="f-chip" data-el="bucketChip" data-act="bucket" aria-label="Kovayı aç"><b data-el="bucket">0</b><small>KOVA</small></button>
         <button class="f-btn-pause" data-act="pause" aria-label="Duraklat">⏸</button>
       </header>
       <p class="f-hint" data-el="hint">▼ ile oltayı indir</p>
       <p class="f-banner" data-el="banner" hidden></p>
+      <div class="f-full" data-el="full" hidden>
+        <button class="btn primary f-full-finish" data-act="finish">🪣 Kova doldu!<strong>BİTİR ▶</strong></button>
+        <button class="btn f-full-release" data-act="bucket">Balık bırak, yer aç</button>
+      </div>
       <div class="f-tension" data-el="tensionWrap" hidden>
         <small>GERGİNLİK</small>
         <div class="f-tension-track"><div class="f-tension-fill" data-el="tensionFill"></div></div>
@@ -52,6 +57,11 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
           <button class="btn primary" data-act="resume">Devam</button>
           <button class="btn" data-act="stop">İstediğim Zaman: Şimdi Bitir</button>
         </div>
+        <div class="f-panel" data-panel="bucket" hidden>
+          <h3>Kova</h3>
+          <div data-el="bucketList"></div>
+          <button class="btn primary" data-act="resume">Ava dön</button>
+        </div>
         <div class="f-panel" data-panel="summary" hidden>
           <h3>Av bitti</h3>
           <p data-el="sumHead"></p>
@@ -74,6 +84,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     tensionWrap: el('tensionWrap'),
     tensionFill: el('tensionFill'),
     ammo: el('ammo'),
+    full: el('full'),
   };
   el('zone').textContent = '';
 
@@ -158,11 +169,23 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   ro.observe(canvas);
   resize();
 
-  const showPanel = (name: 'pause' | 'summary' | null): void => {
+  const showPanel = (name: 'pause' | 'bucket' | 'summary' | null): void => {
     el('overlay').hidden = name === null;
     root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => {
       p.hidden = p.dataset.panel !== name;
     });
+  };
+
+  const renderBucket = (): void => {
+    el('bucketList').innerHTML = catchListHtml(world.catch, (id) =>
+      SPECIES[id].junk ? '' : `<button class="btn f-release" data-act="release" data-arg="${id}">Bırak</button>`,
+    );
+  };
+
+  const pause = (panel: 'pause' | 'bucket'): void => {
+    paused = true;
+    controls.releaseAll();
+    showPanel(panel);
   };
 
   const showSummary = (): void => {
@@ -175,23 +198,22 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   };
 
   const onVisibility = (): void => {
-    if (document.hidden && !world.over && !paused) {
-      paused = true;
-      controls.releaseAll();
-      showPanel('pause');
-    }
+    if (document.hidden && !world.over && !paused) pause('pause');
   };
   document.addEventListener('visibilitychange', onVisibility);
 
-  const offAction = onAction(root, (act) => {
+  const offAction = onAction(root, (act, arg) => {
     if (act === 'resume') {
       paused = false;
       showPanel(null);
       sfx.resume();
     } else if (act === 'pause' && !paused && !world.over) {
-      paused = true;
-      controls.releaseAll();
-      showPanel('pause');
+      pause('pause');
+    } else if (act === 'bucket' && !paused && !world.over) {
+      renderBucket();
+      pause('bucket');
+    } else if (act === 'release') {
+      if (world.release(arg as SpeciesId)) renderBucket();
     } else if (act === 'stop') {
       paused = false;
       showPanel(null);
@@ -246,7 +268,9 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
         })
       : null;
     if (step && hud.hint.textContent !== step) hud.hint.textContent = step;
-    hud.hint.hidden = !el('banner').hidden || world.over || (!step && world.hookHasEntered);
+    const full = !world.over && bucket >= world.bucketCap;
+    hud.full.hidden = !full;
+    hud.hint.hidden = full || !el('banner').hidden || world.over || (!step && world.hookHasEntered);
     if (diving) {
       hud.ammo.textContent = String(world.ammo);
       hud.ammo.classList.toggle('empty', world.ammo === 0);

@@ -119,6 +119,7 @@ const GULL_STEAL_REACH = 200;
 const GULL_TOUCH = 55;
 export const FLOCK_SECONDS = 8;
 const FLOCK_FISH = 5;
+const FLOCK_GAP = 40;
 
 /** Nadir balık oltadayken ↑ ile hızlı çekiş gerginliği artırır; tavana vurursa balık kurtulur. */
 const TENSION_RATE = 0.5;
@@ -219,7 +220,7 @@ export class FishingWorld {
   private readonly calmGulls: boolean;
   private stolen = false;
   /** Martıların toplandığı yer; altında balık sürüsü vardır. */
-  flock: { x: number; life: number } | null = null;
+  flock: { x: number; vx: number; life: number } | null = null;
   flockTimer = 0;
   fishes: Fish[] = [];
   bubbles: Bubble[] = [];
@@ -415,6 +416,17 @@ export class FishingWorld {
       h.fish = null;
     }
     this.events.push('end');
+  }
+
+  /** Kovadaki bir balığı denize geri bırakır; çöp bırakılamaz. */
+  release(sp: SpeciesId): boolean {
+    const count = this.catch[sp] ?? 0;
+    if (this.over || count <= 0 || SPECIES[sp].junk) return false;
+    if (count > 1) this.catch[sp] = count - 1;
+    else delete this.catch[sp];
+    this.splashAt(this.boat.x, true);
+    this.popup(this.boat.x, SURFACE + 30, `${SPECIES[sp].name} denize döndü`, '#bfe6ff', 18);
+    return true;
   }
 
   spawnFish(anywhere: boolean): void {
@@ -856,25 +868,29 @@ export class FishingWorld {
     }
     if (this.flock) {
       this.flock.life -= dt;
+      this.flock.x += this.flock.vx * dt;
       if (this.flock.life <= 0) this.flock = null;
       return;
     }
     this.flockTimer -= dt;
     if (this.flockTimer > 0) return;
     this.flockTimer = this.rand(22, 35);
-    this.gatherShoal(this.rand(120, this.width - 120));
+    this.gatherShoal(this.rnd() < 0.5 ? 1 : -1);
   }
 
-  private gatherShoal(x: number): void {
+  /** Sürü ekran dışından girip karşıya yüzer; martılar öncü balığın üstünde ilerler. */
+  private gatherShoal(dir: 1 | -1): void {
     const t = TYPES.find((type) => type.key === 'istavrit');
     if (!t) return;
-    this.flock = { x, life: FLOCK_SECONDS };
+    const speed = this.width / FLOCK_SECONDS;
+    const edge = dir > 0 ? -t.len : this.width + t.len;
+    this.flock = { x: edge, vx: dir * speed, life: FLOCK_SECONDS };
     for (let i = 0; i < FLOCK_FISH; i++) {
       const baseY = this.metreToY(this.rand(t.metre[0], t.metre[0] + 4));
-      const dir: 1 | -1 = this.rnd() < 0.5 ? 1 : -1;
-      this.fishes.push({ t, x: x + this.rand(-70, 70), y: baseY, baseY, dir, speed: t.speed[0] * 0.4, phase: this.rand(0, 10), caught: false, cool: 0 });
+      const x = edge - dir * i * FLOCK_GAP;
+      this.fishes.push({ t, x, y: baseY, baseY, dir, speed, phase: this.rand(0, 10), caught: false, cool: 0 });
     }
-    this.popup(x, SURFACE + 30, 'Sürü!', '#8dff9a', 24);
+    this.popup(edge, SURFACE + 30, 'Sürü!', '#8dff9a', 24);
     this.events.push('gull', 'flock');
   }
 

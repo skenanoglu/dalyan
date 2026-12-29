@@ -207,3 +207,25 @@
 .f-tension-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .f-tension-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dffb0, #ffd23f); transition: width 80ms linear; }
 .f-tension-fill.danger { background: linear-gradient(90deg, #ffd23f, #ff5a5a); }
+
+/* ---------- Kova doldu ---------- */
+.f-full {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 72px);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(100% - 24px, 360px);
+  translate: -50% 0;
+}
+.f-full[hidden] { display: none; }
+.f-full-finish { flex-direction: column; gap: 2px; width: 100%; padding: 14px; font-size: 15px; animation: f-full-pulse 0.9s ease-in-out infinite alternate; }
+.f-full-finish strong { font-size: 30px; letter-spacing: 3px; line-height: 1.1; }
+.f-full-release { padding: 8px 14px; font-size: 13px; color: #fff; background: rgba(5, 35, 60, 0.72); }
+@keyframes f-full-pulse { to { scale: 1.04; } }
+
+button.f-chip { border: 1px solid rgba(255, 255, 255, 0.45); color: inherit; font: inherit; pointer-events: auto; }
+.f-release { margin-left: 8px; padding: 6px 12px; font-size: 12px; }
