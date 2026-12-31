@@ -19,6 +19,8 @@ export interface Settings {
   sound: boolean;
   music: boolean;
   haptics: boolean;
+  /** Oltayı düğmeler yerine parmakla sürükleyerek yönet. */
+  drag: boolean;
 }
 
 export interface LogEntry {
@@ -95,7 +97,7 @@ export function defaultProfile(): Profile {
     lastZone: 'kiyi',
     night: false,
     logbook: {},
-    settings: { sound: true, music: true, haptics: true },
+    settings: { sound: true, music: true, haptics: true, drag: false },
     stats: { trips: 0, totalMoney: 0, totalFish: 0 },
     achievements: {},
     daily: defaultDaily(),
@@ -179,6 +181,7 @@ export function parseProfile(raw: string | null): Profile {
     p.settings.sound = bool(data.settings.sound, p.settings.sound);
     p.settings.music = bool(data.settings.music, p.settings.music);
     p.settings.haptics = bool(data.settings.haptics, p.settings.haptics);
+    p.settings.drag = bool(data.settings.drag, p.settings.drag);
   }
   if (isObj(data.stats)) {
     p.stats.trips = int(data.stats.trips) ?? 0;

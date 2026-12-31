@@ -16,6 +16,7 @@ const SETTING_LABELS: [Setting, string][] = [
   ['music', '🌊 Deniz sesi'],
   ['sound', '🔔 Oyun efektleri'],
   ['haptics', canVibrate() ? '📳 Titreşim' : '📳 Titreşim (bu cihaz desteklemiyor)'],
+  ['drag', '☝️ Sürükleyerek olta kontrolü'],
 ];
 
 export function settingsView(p: Profile, user: User | null, auth: AuthState): string {

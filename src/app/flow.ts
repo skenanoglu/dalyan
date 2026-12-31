@@ -13,16 +13,19 @@ import { marketScene } from '../scenes/market/scene';
 export async function runGame(app: App): Promise<void> {
   let lastTrip: TripSummary | undefined;
   let weather = rollWeather();
+  let choice: HarborOut | null = null;
   for (;;) {
     const rolled = ensureDaily(app.profile);
     if (rolled !== app.profile) app.commit(rolled);
-    const choice = await app.show(harborScene, { lastTrip, weather }, 'Karaköy Limanı');
-    lastTrip = await runTrip(app, choice, weather);
+    choice ??= await app.show(harborScene, { lastTrip, weather }, 'Karaköy Limanı');
+    const trip = await runTrip(app, choice, weather);
+    lastTrip = trip.summary;
+    if (!trip.again) choice = null;
     weather = rollWeather();
   }
 }
 
-export async function runTrip(app: App, choice: HarborOut, weather: WeatherId): Promise<TripSummary> {
+export async function runTrip(app: App, choice: HarborOut, weather: WeatherId): Promise<{ summary: TripSummary; again: boolean }> {
   const seed = randomSeed();
   const { rod, line, hook, boat, fishSeconds, tank, harpoonSel: harpoonLevel } = app.profile;
   const baitSlots = activeBaitSlots(app.profile);
@@ -35,5 +38,5 @@ export async function runTrip(app: App, choice: HarborOut, weather: WeatherId): 
   const market = await app.show(marketScene, { catch: out.catch, sizes: out.sizes, zone: choice.zone }, 'Karaköy Balık Pazarı');
   const { profile, summary } = applyTrip(app.profile, { zone: choice.zone, catch: out.catch, sizes: out.sizes, market });
   app.commit(profile);
-  return summary;
+  return { summary, again: market.again };
 }

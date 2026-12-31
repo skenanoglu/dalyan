@@ -7,10 +7,11 @@ import { catchCount } from '../../app/catch';
 import { catchListHtml } from '../../ui/catch-list';
 import { SPECIES } from '../../app/species';
 import { Controls } from './controls';
+import { DragPointer, steer } from './steer';
 import { FishingRenderer } from './draw';
 import { FishingSfx } from './sfx';
 import { tutorialHint } from './tutorial';
-import { FLOCK_SECONDS, FishingWorld, SURFACE } from './world';
+import { FLOCK_SECONDS, FishingWorld, SURFACE, type Input } from './world';
 import { portraitHeight, viewport } from './viewport';
 import { music } from '../../app/music';
 import { onUserGesture } from '../../app/gesture';
@@ -20,6 +21,7 @@ import { vibrate } from '../../app/haptics';
 export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, app) => {
   const { promise, resolve } = deferred<FishingOut>();
   const settings = app.profile.settings;
+  let drag = settings.drag;
   root.classList.add('fixed', 'bleed', 'sea');
   root.innerHTML = `
     <div class="fishing">
@@ -28,9 +30,11 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
         <div class="f-chip" data-el="timeChip"><b data-el="time"></b><small>SN</small></div>
         <div class="f-zone"><b data-el="zone"></b><em data-el="weather"></em><small data-el="depth"></small></div>
         <button class="f-chip" data-el="bucketChip" data-act="bucket" aria-label="Kovayı aç"><b data-el="bucket">0</b><small>KOVA</small></button>
+        <button class="f-btn-pause" data-act="control" data-el="control"></button>
         <button class="f-btn-pause" data-act="pause" aria-label="Duraklat">⏸</button>
       </header>
       <p class="f-hint" data-el="hint">▼ ile oltayı indir</p>
+      <b class="f-count" data-el="count" hidden></b>
       <p class="f-banner" data-el="banner" hidden></p>
       <div class="f-full" data-el="full" hidden>
         <button class="btn primary f-full-finish" data-act="finish">🪣 Kova doldu!<strong>BİTİR ▶</strong></button>
@@ -41,14 +45,14 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
         <div class="f-tension-track"><div class="f-tension-fill" data-el="tensionFill"></div></div>
       </div>
       <div class="f-pad" data-el="pad">
-        <div class="f-group">
+        <div class="f-group" data-move>
           <button class="f-btn" data-key="left" aria-label="Sola">◀</button>
           <button class="f-btn" data-key="right" aria-label="Sağa">▶</button>
         </div>
         <div class="f-group" data-el="fireGroup" hidden>
           <button class="f-btn f-btn-fire" data-key="fire" aria-label="Zıpkın at">🏹<small data-el="ammo"></small></button>
         </div>
-        <div class="f-group">
+        <div class="f-group" data-move>
           <button class="f-btn" data-key="down" aria-label="İndir">▼</button>
           <button class="f-btn" data-key="up" aria-label="Çek">▲</button>
         </div>
@@ -87,6 +91,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     tensionFill: el('tensionFill'),
     ammo: el('ammo'),
     full: el('full'),
+    count: el('count'),
   };
   el('zone').textContent = '';
 
@@ -130,7 +135,6 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   const tutorial = !diving && app.profile.stats.trips === 0;
   if (diving) {
     el('fireGroup').hidden = false;
-    hud.hint.textContent = '◀ ▶ ▲ ▼ ile yüz, 🏹 ile zıpkın at';
   }
   const weather = WEATHER[input.weather];
   el('weather').textContent = `${weather.icon} ${weather.name}${input.night ? ` · ${NIGHT.icon} Gece` : ''}`;
@@ -155,6 +159,35 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   };
 
   const controls = new Controls(el('pad'), () => sfx.resume());
+  const pointer = new DragPointer(canvas);
+
+  const idleHint = (): string => {
+    if (diving) return drag ? 'Sürükleyerek yüz, 🏹 ile zıpkın at' : '◀ ▶ ▲ ▼ ile yüz, 🏹 ile zıpkın at';
+    return drag ? 'Parmağını sürükle, olta takip etsin' : '▼ ile oltayı indir';
+  };
+
+  const applyControlMode = (): void => {
+    el('pad').querySelectorAll<HTMLElement>('[data-move]').forEach((g) => (g.hidden = drag));
+    el('control').textContent = drag ? '☝️' : '🎮';
+    el('control').setAttribute('aria-label', drag ? 'Düğmeli kontrole geç' : 'Sürükleyerek kontrole geç');
+    hud.hint.textContent = idleHint();
+    pointer.release();
+  };
+  applyControlMode();
+
+  const toggleControlMode = (): void => {
+    drag = !drag;
+    app.commit({ ...app.profile, settings: { ...app.profile.settings, drag } });
+    controls.releaseAll();
+    applyControlMode();
+    world.popup(world.width / 2, world.camY + SURFACE + 60, drag ? 'Sürükleyerek oyna' : 'Düğmelerle oyna', '#ffffff', 20);
+  };
+
+  const readInput = (): Input => {
+    if (!drag || !pointer.position) return controls.input;
+    const toWorld = world.width / cssW;
+    return steer(controls.input, { x: pointer.position.x * toWorld, y: pointer.position.y * toWorld + world.camY }, world.focus());
+  };
 
   const resize = (): void => {
     cssW = Math.max(1, canvas.clientWidth);
@@ -187,6 +220,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
   const pause = (panel: 'pause' | 'bucket'): void => {
     paused = true;
     controls.releaseAll();
+    pointer.release();
     showPanel(panel);
   };
 
@@ -211,6 +245,8 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       sfx.resume();
     } else if (act === 'pause' && !paused && !world.over) {
       pause('pause');
+    } else if (act === 'control' && !paused && !world.over) {
+      toggleControlMode();
     } else if (act === 'bucket' && !paused && !world.over) {
       renderBucket();
       pause('bucket');
@@ -244,6 +280,12 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       lastTime = t;
       hud.time.textContent = String(t);
       hud.timeChip.classList.toggle('low', t <= 10 && !world.over);
+      const counting = t > 0 && t <= 10 && !world.over;
+      hud.count.hidden = !counting;
+      if (counting) {
+        hud.count.textContent = String(t);
+        hud.count.animate([{ scale: 1.8, opacity: 0 }, { scale: 1, opacity: 0.85, offset: 0.25 }, { scale: 0.9, opacity: 0.25 }], { duration: 950, fill: 'forwards' });
+      }
     }
     const bucket = catchCount(world.catch, true);
     if (bucket !== lastBucket) {
@@ -266,7 +308,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
           hookInWater: world.hookHasEntered,
           fishOnHook: world.hooks.some((h) => h.fish),
           caught: catchCount(world.catch, true),
-        })
+        }, drag)
       : null;
     if (step && hud.hint.textContent !== step) hud.hint.textContent = step;
     const full = !world.over && bucket >= world.bucketCap;
@@ -314,7 +356,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
     if (!alive) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!paused) world.update(dt, controls.input);
+    if (!paused) world.update(dt, readInput());
     for (const e of world.events) {
       sfx.play(e);
       if (e === 'flock') music.gullFlurry(FLOCK_SECONDS);
@@ -358,6 +400,7 @@ export const fishingScene: SceneFactory<FishingIn, FishingOut> = (root, input, a
       cancelAnimationFrame(raf);
       ro.disconnect();
       controls.dispose();
+      pointer.dispose();
       canvas.removeEventListener('pointerdown', onCanvasTouch);
       offAction();
       document.removeEventListener('visibilitychange', onVisibility);

@@ -614,3 +614,20 @@ button:disabled { cursor: default; opacity: 0.45; }
   .dock-btn { flex-direction: row; justify-content: center; padding: 6px; }
   .dock-btn span { font-size: 18px; }
 }
+
+/* ---------- Hedef, uyarı noktası, dokunma hissi ---------- */
+.meter { height: 8px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--sea), var(--good)); }
+.goal { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.goal.ready { border-color: var(--good); }
+.goal-icon { font-size: 30px; }
+.goal-body { flex: 1; min-width: 0; }
+.goal p { margin: 0 0 6px; font-size: 13px; }
+.home .goal { max-width: 320px; padding: 8px 12px; }
+.has-dot { position: relative; }
+.has-dot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 2px var(--bg); }
+button { transition: scale 0.08s ease; }
+button:active:not(:disabled) { scale: 0.95; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .home .goal { max-width: 280px; padding: 4px 10px; }
+}

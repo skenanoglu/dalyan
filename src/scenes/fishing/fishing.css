@@ -229,3 +229,7 @@
 
 button.f-chip { border: 1px solid rgba(255, 255, 255, 0.45); color: inherit; font: inherit; pointer-events: auto; }
 .f-release { margin-left: 8px; padding: 6px 12px; font-size: 12px; }
+
+/* ---------- Son saniyeler ---------- */
+.f-count { position: absolute; top: 52%; left: 50%; z-index: 4; translate: -50% -50%; font-size: 130px; font-weight: 900; color: #fff; text-shadow: 0 4px 24px rgba(170, 30, 30, 0.9); pointer-events: none; }
+.f-count[hidden] { display: none; }

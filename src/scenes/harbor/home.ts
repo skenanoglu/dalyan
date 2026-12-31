@@ -1,4 +1,7 @@
+import { pendingIncome } from '../../app/aquarium';
 import { money } from '../../app/format';
+import { nextGoal } from '../../app/reward';
+import { goalBar } from '../../ui/goal-bar';
 import { BOATS, HARPOONS, HOOKS, LINES, RODS, TANKS } from '../../app/gear';
 import { canBuyZone, canDive, effectiveMode } from '../../app/progress';
 import { FISH_SECONDS_OPTIONS, type Profile } from '../../app/save';
@@ -22,18 +25,25 @@ export function homeView(p: Profile, zone: ZoneId, weatherId: WeatherId): string
   const mode = effectiveMode(p) === 'zipkin' ? '🤿' : '🎣';
   const time = p.night ? 'Gece' : 'Gündüz';
   const done = p.daily.quests.filter((q) => q.done).length;
+  const goal = nextGoal(p);
+  const affordable = goal && p.money >= goal.price ? goal.place : null;
+  const alerts: Partial<Record<Page, boolean>> = {
+    dukkan: affordable === 'dukkan',
+    akvaryum: pendingIncome(p.aquarium, Date.now()) > 0,
+  };
   return `
     <section class="home">
       <button class="btn primary play-btn" data-act="play">▶ OYNA</button>
-      <button class="trip-line" data-act="panel-open" data-arg="sefer">
+      <button class="trip-line ${affordable === 'sefer' ? 'has-dot' : ''}" data-act="panel-open" data-arg="sefer">
         ${mode} ${ZONES[zone].name} · ${time} · ${p.fishSeconds} sn · ${WEATHER[weatherId].icon} <span class="trip-line-go">›</span>
       </button>
       <button class="chip quest-badge" data-act="panel-open" data-arg="gorevler">📋 Görevler ${done}/${p.daily.quests.length} · 🔥 ${p.daily.streak}</button>
+      ${goal ? goalBar(goal, p.money) : ''}
     </section>
     <nav class="dock">
       ${DOCK.map((id) => {
         const [icon, label] = PAGE_TITLES[id as keyof typeof PAGE_TITLES].split(' ');
-        return `<button class="dock-btn" data-act="page" data-arg="${id}"><span>${icon}</span>${label}</button>`;
+        return `<button class="dock-btn ${alerts[id] ? 'has-dot' : ''}" data-act="page" data-arg="${id}"><span>${icon}</span>${label}</button>`;
       }).join('')}
     </nav>`;
 }

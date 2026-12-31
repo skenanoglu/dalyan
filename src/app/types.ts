@@ -111,6 +111,11 @@ export interface MarketOut {
   earned: number;
 }
 
+/** Pazar sahnesinin sonucu: satış ve oyuncunun hemen yeni sefere çıkmak isteyip istemediği. */
+export interface MarketResult extends MarketOut {
+  again: boolean;
+}
+
 export interface TripSummary {
   zone: ZoneId;
   earned: number;

@@ -7,6 +7,8 @@ export interface Goal {
   icon: string;
   name: string;
   price: number;
+  /** Satın alındığı yer: dükkân ya da sefer ayarları (bölge). */
+  place: 'dukkan' | 'sefer';
 }
 
 /** Satışın yıldızı: çeşit arttıkça yükselir. */
@@ -25,12 +27,10 @@ export function nextGoal(p: Profile): Goal | null {
   const hook = nextIn(HOOK_ORDER, p.hooks);
   const boat = nextIn(BOAT_ORDER, p.boats);
   const zone = nextIn(ZONE_ORDER, p.zones);
+  const gear = [rod && RODS[rod], line && LINES[line], hook && HOOKS[hook], boat && BOATS[boat]];
   const goals: Goal[] = [
-    ...(rod ? [RODS[rod]] : []),
-    ...(line ? [LINES[line]] : []),
-    ...(hook ? [HOOKS[hook]] : []),
-    ...(boat ? [BOATS[boat]] : []),
-    ...(zone ? [{ ...ZONES[zone], icon: '🗺️' }] : []),
+    ...gear.flatMap((g) => (g ? [{ icon: g.icon, name: g.name, price: g.price, place: 'dukkan' as const }] : [])),
+    ...(zone ? [{ icon: '🗺️', name: ZONES[zone].name, price: ZONES[zone].price, place: 'sefer' as const }] : []),
   ];
   return goals.sort((a, b) => a.price - b.price)[0] ?? null;
 }

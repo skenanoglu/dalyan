@@ -10,6 +10,14 @@
     linear-gradient(180deg, #1b2c52, #0a1428);
 }
 
+.bz-awning {
+  height: 26px;
+  margin: -18px -16px 0;
+  background: repeating-linear-gradient(90deg, #e8553c 0 28px, #fff3df 28px 56px);
+  -webkit-mask: radial-gradient(14px at 14px 12px, #000 98%, transparent) 0 0 / 28px 100%, linear-gradient(#000 0 0) 0 0 / 100% 13px no-repeat;
+  mask: radial-gradient(14px at 14px 12px, #000 98%, transparent) 0 0 / 28px 100%, linear-gradient(#000 0 0) 0 0 / 100% 13px no-repeat;
+}
+.bz-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .bz-head h2 { margin: 0; font-size: 24px; color: var(--gold); }
 .bz-head p { margin: 4px 0 0; font-size: 13px; color: var(--dim); }
 
@@ -25,7 +33,16 @@
   border: 1px solid rgba(255, 200, 87, 0.35);
   background: linear-gradient(180deg, rgba(255, 200, 87, 0.16), rgba(0, 0, 0, 0.3));
 }
-.bz-hero > small { font-size: 11px; letter-spacing: 3px; color: var(--dim); }
+.bz-stars { display: flex; align-items: flex-end; gap: 6px; height: 46px; }
+.bz-stars i { font-style: normal; font-size: 34px; line-height: 1; color: rgba(0, 0, 0, 0.4); }
+.bz-stars i:nth-child(2) { font-size: 46px; }
+.done .bz-stars i.on { color: var(--gold); text-shadow: 0 0 18px rgba(255, 200, 87, 0.8); animation: bz-star 0.45s cubic-bezier(0.2, 2, 0.4, 1) both; animation-delay: calc((var(--n) - 1) * 180ms); }
+
+.bz-coin { position: absolute; z-index: 4; font-size: 22px; pointer-events: none; }
+.bz-confetti { position: absolute; z-index: 4; width: 8px; height: 12px; pointer-events: none; }
+
+@keyframes bz-star { from { scale: 0; rotate: -90deg; } }
+@keyframes bz-bump { 50% { scale: 1.07; } }
 .bz-hero > strong { font-size: 44px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
 .bz-sums { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 12px; }
 .bz-sums span { padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); color: var(--dim); }
@@ -34,8 +51,7 @@
 .bz-sums .neg b { color: var(--bad); }
 .bz-variety { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 12px; color: var(--dim); }
 .bz-variety b { font-size: 15px; color: var(--gold); }
-.bz-meter { flex: 1; height: 8px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
-.bz-meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--sea), var(--good)); }
+.bz-variety .meter { flex: 1; }
 .bz-tip { margin: 0; text-align: center; font-size: 12px; color: var(--gold); }
 
 .bz-stall {
@@ -60,6 +76,11 @@
   animation: bz-in 0.35s ease forwards;
   animation-delay: calc(var(--i, 0) * 90ms);
 }
+.bz-stall li.sold { animation: bz-in 0.35s ease forwards, bz-bump 0.3s ease; }
+.bz-stamp { position: absolute; top: 9px; left: 50%; padding: 2px 8px; border: 2px solid var(--good); border-radius: 6px; color: var(--good); font-size: 12px; font-weight: 900; letter-spacing: 1px; translate: -50% 0; rotate: -8deg; opacity: 0; scale: 2.2; transition: opacity 0.18s, scale 0.18s; pointer-events: none; }
+.bz-stall li.junk .bz-stamp { border-color: var(--bad); color: var(--bad); }
+.bz-stall li.sold .bz-stamp { opacity: 0.95; scale: 1; }
+.bz-record { padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #1a1204; font-size: 11px; font-weight: 900; }
 .bz-stall li.junk { border-color: rgba(255, 123, 123, 0.35); background: rgba(255, 123, 123, 0.08); }
 .bz-stall canvas { width: 76px; height: 68px; object-fit: contain; }
 .bz-name { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 700; text-align: center; }
@@ -73,7 +94,9 @@
 
 .bz-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding: 10px 0 2px; background: linear-gradient(180deg, transparent, #0a1428 30%); }
 .bz-buttons { display: flex; gap: 8px; }
-.bz-done { flex: 1; padding: 16px; font-size: 17px; }
+.bz-buttons .btn { padding: 16px 12px; white-space: nowrap; }
+.bz-again { flex: 1; font-size: 17px; }
+.btn:disabled { opacity: 0.5; }
 
 @keyframes bz-in {
   from { opacity: 0; transform: translateY(8px); }
@@ -113,4 +136,4 @@
 @keyframes bz-cat-step { to { transform: translateY(-3px) rotate(-4deg); } }
 @keyframes bz-cat-shoo { to { transform: translate(-220px, -40px) rotate(-30deg); opacity: 0; } }
 @keyframes bz-cat-run { to { transform: translate(160px, 0); opacity: 0; } }
-.bz-body.still li { animation: none; opacity: 1; }
+.bz-body.done li { animation: none; opacity: 1; }
