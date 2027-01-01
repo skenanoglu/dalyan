@@ -25,24 +25,30 @@ export function bindBaitDrag(root: HTMLElement, onDrop: (slot: number, baitId: B
     targetSlot(e.clientX, e.clientY)?.classList.add('drop-hover');
   };
 
-  const onUp = (e: PointerEvent): void => {
+  const endDrag = (): void => {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', endDrag);
     clearHover();
     sourceEl?.classList.remove('dragging');
     ghost?.remove();
     ghost = null;
-    const slotEl = targetSlot(e.clientX, e.clientY);
-    const slot = slotEl ? Number(slotEl.dataset.slot) : NaN;
-    if (dragBait && !Number.isNaN(slot)) onDrop(slot, dragBait);
     dragBait = null;
     sourceEl = null;
+  };
+
+  const onUp = (e: PointerEvent): void => {
+    const slot = Number(targetSlot(e.clientX, e.clientY)?.dataset.slot ?? NaN);
+    const bait = dragBait;
+    endDrag();
+    if (bait && !Number.isNaN(slot)) onDrop(slot, bait);
   };
 
   const onDown = (e: PointerEvent): void => {
     const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-drag-bait]');
     if (!chip) return;
     e.preventDefault();
+    endDrag();
     dragBait = chip.dataset.dragBait as BaitId;
     sourceEl = chip;
     chip.classList.add('dragging');
@@ -53,13 +59,12 @@ export function bindBaitDrag(root: HTMLElement, onDrop: (slot: number, baitId: B
     document.body.appendChild(ghost);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', endDrag);
   };
 
   root.addEventListener('pointerdown', onDown);
   return () => {
     root.removeEventListener('pointerdown', onDown);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    ghost?.remove();
+    endDrag();
   };
 }

@@ -5,34 +5,20 @@ import { inviteLink } from '../../app/share';
 import { collect, sellFish, type Settlement } from '../../app/aquarium';
 import { animateTank, aquariumView } from './aquarium';
 import { deferred, onAction, type SceneFactory } from '../../app/scene';
-import type { BaitId, BoatId, FishMode, HarborIn, HarborOut, HookId, LineId, RodId, TankId, TripSummary, ZoneId } from '../../app/types';
+import type { BaitId, FishMode, HarborIn, HarborOut, TripSummary, ZoneId } from '../../app/types';
 import type { Profile } from '../../app/save';
 import { authErrorMessage, signIn, signInWithGoogle, signOutUser, signUp } from '../../app/cloud';
-import { ZONES, ZONE_ORDER } from '../../app/zones';
+import { ZONES } from '../../app/zones';
 import { SPECIES, SPECIES_ORDER } from '../../app/species';
-import { BAITS, BAIT_ORDER, BOATS, BOAT_ORDER, HARPOONS, HOOKS, HOOK_ORDER, LINES, LINE_ORDER, RODS, ROD_ORDER, TANKS, TANK_ORDER } from '../../app/gear';
 import { SLOTS, type SlotId } from '../../app/loadout';
 import { gearPageView, slotPickerView } from './gear-page';
+import { shopPageView, shopTabOf, type ShopTab } from './shop-page';
 import { ACHIEVEMENTS, ACHIEVEMENT_ORDER } from '../../app/achievements';
 import { claimShareBonus } from '../../app/referral';
 import {
   buyBait,
-  buyBoat,
-  buyHarpoon,
-  buyHook,
   buyHookSlot,
-  buyLine,
-  buyRod,
-  buyTank,
   buyZone,
-  canBuyBait,
-  canBuyBoat,
-  canBuyHarpoon,
-  canBuyHook,
-  canBuyLine,
-  canBuyRod,
-  canBuyTank,
-  canBuyZone,
   canDive,
   effectiveMode,
   hooksInUse,
@@ -70,6 +56,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
   let authError: string | null = null;
   let pickerSlot: SlotId = 'rod';
   let activeHook = 0;
+  let shopTab: ShopTab = 'olta';
   /** Dalışa hazır olmayan oyuncu da zıpkın donanımına bakabilsin diye av şeklinden ayrı tutulur. */
   let gearTab: FishMode = effectiveMode(app.profile);
 
@@ -96,7 +83,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
       case 'donanim':
         return gearPageView(p, gearTab, activeHook);
       case 'dukkan':
-        return shopView(p);
+        return shopPageView(p, shopTab);
       case 'defter':
         return logView(p);
       case 'akvaryum':
@@ -231,6 +218,7 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         void submitInvite();
         return;
       case 'page':
+        if (panel === 'parca') shopTab = shopTabOf(pickerSlot);
         page = arg as Page;
         panel = null;
         gearTab = effectiveMode(p);
@@ -251,8 +239,14 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         panel = 'parca';
         break;
       case 'equip':
-        commit(SLOTS[pickerSlot].equip(p, arg));
+      case 'buy': {
+        const [slotId, key] = arg.split(':') as [SlotId, string];
+        commit(SLOTS[slotId][act](p, key));
         panel = null;
+        break;
+      }
+      case 'shop-tab':
+        shopTab = arg as ShopTab;
         break;
       case 'hook-pick':
         activeHook = Number(arg);
@@ -272,12 +266,6 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
           gearTab = arg as FishMode;
         }
         break;
-      case 'buy-harpoon':
-        commit(buyHarpoon(p));
-        break;
-      case 'buy-tank':
-        commit(buyTank(p, arg as TankId));
-        break;
       case 'night':
         commit({ ...p, night: arg === '1' });
         break;
@@ -286,18 +274,6 @@ export const harborScene: SceneFactory<HarborIn, HarborOut> = (root, input, app)
         break;
       case 'buy-zone':
         if (commit(buyZone(p, arg as ZoneId))) zone = arg as ZoneId;
-        break;
-      case 'buy-rod':
-        commit(buyRod(p, arg as RodId));
-        break;
-      case 'buy-line':
-        commit(buyLine(p, arg as LineId));
-        break;
-      case 'buy-hook':
-        commit(buyHook(p, arg as HookId));
-        break;
-      case 'buy-boat':
-        commit(buyBoat(p, arg as BoatId));
         break;
       case 'buy-bait':
         commit(buyBait(p, arg as BaitId));
@@ -361,100 +337,6 @@ function bannerView(t: TripSummary): string {
       </div>
       <button class="icon-btn" data-act="close-banner" aria-label="Kapat">✕</button>
     </div>`;
-}
-
-function shopCard(icon: string, name: string, stat: string, action: string, owned: boolean): string {
-  return `
-    <div class="gear-card shop-card ${owned ? 'owned' : 'buy'}">
-      <span class="gear-card-icon">${icon}</span>
-      <span class="gear-card-body"><b>${name}</b><span class="desc">${stat}</span></span>
-      <span class="gear-card-action">${action}</span>
-    </div>`;
-}
-
-function shopView(p: Profile): string {
-  const rods = ROD_ORDER.map((id) => {
-    const r = RODS[id];
-    const owned = Boolean(p.rods[id]);
-    const action = owned
-      ? `<span class="maxed">${p.rod === id ? 'Elinde' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-rod" data-arg="${id}" ${canBuyRod(p, id) ? '' : 'disabled'}>${money(r.price)}</button>`;
-    return shopCard(r.icon, r.name, `iniş ×${(r.drop / RODS.kamis.drop).toFixed(1)} · çekiş ×${r.reel} · ${r.hookCapacity} iğne`, action, owned);
-  }).join('');
-
-  const lines = LINE_ORDER.map((id) => {
-    const l = LINES[id];
-    const owned = Boolean(p.lines[id]);
-    const action = owned
-      ? `<span class="maxed">${p.line === id ? 'Takılı' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-line" data-arg="${id}" ${canBuyLine(p, id) ? '' : 'disabled'}>${money(l.price)}</button>`;
-    return shopCard(l.icon, l.name, `${l.depth} m · dayanıklılık ${l.durability}/4${l.sharkReady ? ' · köpekbalığına dayanır' : ''}`, action, owned);
-  }).join('');
-
-  const hooks = HOOK_ORDER.map((id) => {
-    const h = HOOKS[id];
-    const owned = Boolean(p.hooks[id]);
-    const action = owned
-      ? `<span class="maxed">${p.hook === id ? 'Takılı' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-hook" data-arg="${id}" ${canBuyHook(p, id) ? '' : 'disabled'}>${money(h.price)}</button>`;
-    return shopCard(h.icon, h.name, h.desc, action, owned);
-  }).join('');
-
-  const baits = BAIT_ORDER.map((id) => {
-    const b = BAITS[id];
-    const owned = Boolean(p.baits[id]);
-    const action = owned
-      ? `<span class="maxed">${p.baitSlots.includes(id) ? 'Takılı' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-bait" data-arg="${id}" ${canBuyBait(p, id) ? '' : 'disabled'}>${money(b.price)}</button>`;
-    return shopCard(b.icon, b.name, b.desc, action, owned);
-  }).join('');
-
-  const boats = BOAT_ORDER.map((id) => {
-    const bt = BOATS[id];
-    const owned = Boolean(p.boats[id]);
-    const action = owned
-      ? `<span class="maxed">${p.boat === id ? 'Elinde' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-boat" data-arg="${id}" ${canBuyBoat(p, id) ? '' : 'disabled'}>${money(bt.price)}</button>`;
-    return shopCard(bt.icon, bt.name, `kova ${bt.capacity} balık`, action, owned);
-  }).join('');
-
-  const harpoons = HARPOONS.map((h) => {
-    const owned = h.level <= p.harpoonLevel;
-    const action = owned
-      ? `<span class="maxed">${h.level === p.harpoonSel ? 'Elinde' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-harpoon" ${h.level === p.harpoonLevel + 1 && canBuyHarpoon(p) ? '' : 'disabled'}>${money(h.price)}</button>`;
-    return shopCard(h.icon, h.name, `${h.ammo} zıpkın · ${h.desc}`, action, owned);
-  }).join('');
-
-  const tanks = TANK_ORDER.map((id) => {
-    const t = TANKS[id];
-    const owned = Boolean(p.tanks[id]);
-    const action = owned
-      ? `<span class="maxed">${p.tank === id ? 'Takılı' : 'Sende'}</span>`
-      : `<button class="btn buy" data-act="buy-tank" data-arg="${id}" ${canBuyTank(p, id) ? '' : 'disabled'}>${money(t.price)}</button>`;
-    return shopCard(t.icon, t.name, `${t.depth} m · hız ${t.speed}${t.sharkReady ? ' · köpekbalığı zıpkınlanır' : ''}`, action, owned);
-  }).join('');
-
-  const zones = ZONE_ORDER.slice(1)
-    .map((id) => {
-      const z = ZONES[id];
-      const owned = Boolean(p.zones[id]);
-      const action = owned
-        ? '<span class="maxed">Açık</span>'
-        : `<button class="btn buy" data-act="buy-zone" data-arg="${id}" ${canBuyZone(p, id) ? '' : 'disabled'}>${money(z.price)}</button>`;
-      return shopCard('🗺️', z.name, `${z.depth} m · fiyat ×${z.priceMultiplier}`, action, owned);
-    })
-    .join('');
-
-  return `
-    <h4><span class="h4-icon">🎣</span>Oltalar</h4><div class="gear-grid">${rods}</div>
-    <h4><span class="h4-icon">🧵</span>Misinalar</h4><div class="gear-grid">${lines}</div>
-    <h4><span class="h4-icon">🪝</span>İğneler</h4><div class="gear-grid">${hooks}</div>
-    <h4><span class="h4-icon">🪱</span>Yemler</h4><div class="gear-grid">${baits}</div>
-    <h4><span class="h4-icon">🚤</span>Tekneler</h4><div class="gear-grid">${boats}</div>
-    <h4><span class="h4-icon">🏹</span>Zıpkınlar</h4><div class="gear-grid">${harpoons}</div>
-    <h4><span class="h4-icon">🤿</span>Dalış tüpleri</h4><div class="gear-grid">${tanks}</div>
-    <h4><span class="h4-icon">🗺️</span>Bölgeler</h4><div class="gear-grid">${zones}</div>`;
 }
 
 function logView(p: Profile): string {

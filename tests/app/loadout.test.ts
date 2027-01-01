@@ -14,6 +14,12 @@ describe('loadout', () => {
     expect(parseProfile(JSON.stringify(back)).rod).toBe('kamis');
   });
 
+  it('dükkân sırayı atlatmaz', () => {
+    expect(SLOTS.rod.buy(rich(), 'karbon')).toBeNull();
+    expect(SLOTS.harpoon.buy(rich(), '2')).toBeNull();
+    expect(SLOTS.harpoon.buy(rich(), '1')!.harpoonLevel).toBe(1);
+  });
+
   it('sahip olunmayan parça takılamaz', () => {
     expect(SLOTS.rod.equip(defaultProfile(), 'derin')).toBeNull();
     expect(SLOTS.harpoon.equip(defaultProfile(), '1')).toBeNull();

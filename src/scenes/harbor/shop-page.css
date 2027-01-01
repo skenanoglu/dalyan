@@ -1,0 +1,34 @@
+.ladder { flex: none; }
+.ladder header { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 0 10px; }
+.ladder h3 { margin: 0; font-size: 17px; }
+.ladder header small { color: var(--dim); font-size: 12px; }
+.ladder ol { margin: 0; padding: 0; list-style: none; }
+
+.rung { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.rung::before { content: ''; position: absolute; left: 21px; top: 0; bottom: 0; border-left: 2px solid var(--line); }
+.rung:first-child::before { top: 50%; }
+.rung:last-child::before { bottom: 50%; }
+.rung.owned::before { border-color: var(--sea); }
+.rung-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  font-size: 20px;
+}
+.rung.owned .rung-node { border-color: var(--sea); background: var(--bg2); }
+.rung.equipped .rung-node { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 200, 87, 0.3); }
+.rung-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.rung-body b { font-size: 14px; }
+.rung-body small { font-size: 11px; line-height: 1.4; color: var(--dim); }
+.rung-action { flex: none; }
+.rung.next { margin: 4px -8px; padding: 12px 8px; border-radius: 16px; background: rgba(125, 255, 176, 0.09); }
+.rung.next::before { left: 29px; }
+.rung.locked .rung-node, .rung.locked .rung-body { opacity: 0.55; }
+.rung-price { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.ladder button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }

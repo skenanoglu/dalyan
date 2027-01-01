@@ -1,55 +1,59 @@
-import {
-  GoogleAuthProvider,
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { auth, db, firebaseReady } from './firebase';
+import type { User } from 'firebase/auth';
+import { firebaseReady } from './firebase';
 import { parseProfile, type Profile } from './save';
 
 export { firebaseReady };
 export type { User };
 
-export function watchAuth(cb: (user: User | null) => void): () => void {
-  if (!auth) return () => {};
-  return onAuthStateChanged(auth, cb);
+/** Firebase paketi büyük olduğundan oyun açıldıktan sonra ayrı parça olarak yüklenir. */
+const loadSdk = async () => (firebaseReady ? import('./firebase-sdk') : null);
+
+async function requireSdk() {
+  const sdk = await loadSdk();
+  if (!sdk) throw new Error('not-configured');
+  return sdk;
+}
+
+export function watchAuth(cb: (user: User | null) => void): void {
+  void loadSdk()
+    .then((sdk) => sdk?.onAuthStateChanged(sdk.auth, cb))
+    .catch(() => {
+      /* paket indirilemedi: oyun yerel kayıtla sürer */
+    });
 }
 
 export async function signUp(email: string, password: string): Promise<void> {
-  if (!auth) throw new Error('not-configured');
-  await createUserWithEmailAndPassword(auth, email, password);
+  const sdk = await requireSdk();
+  await sdk.createUserWithEmailAndPassword(sdk.auth, email, password);
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
-  if (!auth) throw new Error('not-configured');
-  await signInWithEmailAndPassword(auth, email, password);
+  const sdk = await requireSdk();
+  await sdk.signInWithEmailAndPassword(sdk.auth, email, password);
 }
 
 export async function signInWithGoogle(): Promise<void> {
-  if (!auth) throw new Error('not-configured');
-  await signInWithPopup(auth, new GoogleAuthProvider());
+  const sdk = await requireSdk();
+  await sdk.signInWithPopup(sdk.auth, new sdk.GoogleAuthProvider());
 }
 
 export async function signOutUser(): Promise<void> {
-  if (!auth) return;
-  await signOut(auth);
+  const sdk = await loadSdk();
+  if (sdk) await sdk.signOut(sdk.auth);
 }
 
 /** Buluttaki profili okur; kayıt yoksa ya da bozuksa null döner. */
 export async function pullProfile(uid: string): Promise<Profile | null> {
-  if (!db) return null;
-  const snap = await getDoc(doc(db, 'profiles', uid));
+  const sdk = await loadSdk();
+  if (!sdk) return null;
+  const snap = await sdk.getDoc(sdk.doc(sdk.db, 'profiles', uid));
   if (!snap.exists()) return null;
   return parseProfile(JSON.stringify(snap.data().profile ?? null));
 }
 
 export async function pushProfile(uid: string, profile: Profile): Promise<void> {
-  if (!db) return;
-  await setDoc(doc(db, 'profiles', uid), { profile, updatedAt: Date.now() });
+  const sdk = await loadSdk();
+  if (sdk) await sdk.setDoc(sdk.doc(sdk.db, 'profiles', uid), { profile, updatedAt: Date.now() });
 }
 
 /** Firebase hata kodlarını kullanıcıya gösterilecek kısa Türkçe mesaja çevirir. */
