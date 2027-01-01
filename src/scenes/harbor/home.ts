@@ -19,7 +19,7 @@ export const PAGE_TITLES: Record<Exclude<Page, 'liman'>, string> = {
   akvaryum: '🐠 Akvaryum',
 };
 
-const DOCK: Page[] = ['dukkan', 'defter', 'akvaryum'];
+const DOCK: Page[] = ['donanim', 'dukkan', 'defter', 'akvaryum'];
 
 export function homeView(p: Profile, zone: ZoneId, weatherId: WeatherId): string {
   const mode = effectiveMode(p) === 'zipkin' ? '🤿' : '🎣';

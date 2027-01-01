@@ -39,8 +39,9 @@ export interface Profile {
   hooks: Record<HookId, boolean>;
   hook: HookId;
   baits: Record<BaitId, boolean>;
-  /** Oltadaki iğne sayısı (1-3) ve her iğneye takılı yem. */
+  /** Sahip olunan iğne sayısı (1-3), oyuncunun takmayı seçtiği sayı ve her iğneye takılı yem. */
   hookCount: number;
+  hookSel: number;
   baitSlots: BaitId[];
   boats: Record<BoatId, boolean>;
   boat: BoatId;
@@ -85,6 +86,7 @@ export function defaultProfile(): Profile {
     hook: 'adi',
     baits: flags(BAIT_ORDER, ['ekmek']),
     hookCount: 1,
+    hookSel: MAX_HOOK_SLOTS,
     baitSlots: ['ekmek'],
     boats: flags(BOAT_ORDER, ['sandal']),
     boat: 'sandal',
@@ -146,6 +148,7 @@ export function parseProfile(raw: string | null): Profile {
   if (isObj(data.baits)) for (const b of BAIT_ORDER) p.baits[b] = bool(data.baits[b], p.baits[b]);
   p.baits.ekmek = true;
   p.hookCount = Math.min(MAX_HOOK_SLOTS, Math.max(1, int(data.hookCount) ?? 1));
+  p.hookSel = int(data.hookSel, 1, MAX_HOOK_SLOTS) ?? MAX_HOOK_SLOTS;
   p.baitSlots = Array.from({ length: p.hookCount }, (_, i) => {
     const v = Array.isArray(data.baitSlots) ? data.baitSlots[i] : null;
     return isBaitId(v) && p.baits[v] ? v : 'ekmek';

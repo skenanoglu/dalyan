@@ -1,0 +1,78 @@
+.loadout-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: 12px 4px;
+  border-radius: 16px;
+  border: 1px solid rgba(31, 181, 232, 0.4);
+  background: rgba(31, 181, 232, 0.12);
+  text-align: center;
+}
+.loadout-summary div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.loadout-summary dt { font-size: 11px; color: var(--dim); }
+.loadout-summary dd { margin: 0; font-size: 18px; font-weight: 800; }
+
+.slot-list { display: flex; flex-direction: column; gap: 8px; }
+.slot-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  text-align: left;
+}
+.slot-row b { font-size: 14px; }
+.slot-row small { font-size: 11px; color: var(--dim); }
+.slot-row.selected { border-color: var(--sea); background: rgba(31, 181, 232, 0.16); }
+.slot-row.empty-slot, .slot-row.next-item { border-style: dashed; }
+.slot-row-count { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--sea); white-space: nowrap; }
+.slot-row-count i { font-size: 20px; font-style: normal; }
+
+.stat-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.stat-pill { padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 11px; color: var(--dim); }
+.stat-pill b { font-size: 11px; color: var(--ink); }
+.stat-pill em { margin-left: 3px; font-style: normal; font-size: 9px; }
+.stat-pill .up { color: var(--good); }
+.stat-pill .down { color: var(--bad); }
+
+.bait-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(0, 0, 0, 0.18); }
+.rig-hooks { display: flex; gap: 10px; }
+.hook-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 84px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.hook-slot-icon { font-size: 24px; }
+.hook-slot-bait { font-size: 11px; font-weight: 700; white-space: nowrap; }
+.hook-slot.add { border-style: dashed; }
+.hook-slot.selected, .hook-slot.drop-hover { border-color: var(--sea); background: rgba(31, 181, 232, 0.2); }
+
+.rig-tray { display: flex; flex-wrap: wrap; gap: 8px; }
+.bait-chip {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+}
+.bait-chip.selected { border-color: var(--sea); background: rgba(31, 181, 232, 0.2); }
+.bait-chip.dragging { opacity: 0.35; }
+.bait-ghost { position: fixed; z-index: 40; transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
+
+.gear-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dim); }
+.gear-hint b { color: var(--ink); }
+.gear-hint.warn { padding: 10px 12px; border-radius: 12px; background: rgba(255, 200, 87, 0.12); }

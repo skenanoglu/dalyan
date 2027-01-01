@@ -15,7 +15,7 @@ export function bindBaitDrag(root: HTMLElement, onDrop: (slot: number, baitId: B
   };
 
   const targetSlot = (x: number, y: number): HTMLElement | null =>
-    document.elementFromPoint(x, y)?.closest<HTMLElement>('.hook-slot:not(.locked)') ?? null;
+    document.elementFromPoint(x, y)?.closest<HTMLElement>('.hook-slot[data-slot]') ?? null;
 
   const onMove = (e: PointerEvent): void => {
     if (!ghost) return;

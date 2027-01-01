@@ -151,9 +151,14 @@ export function rodHookCapacity(p: Profile): number {
   return Math.min(MAX_HOOK_SLOTS, RODS[p.rod].hookCapacity);
 }
 
-/** Elindeki oltanın taşıyabildiği kadarı; fazlası (daha güçlü oltayla alınmış olsa da) devre dışı kalır. */
-export function activeBaitSlots(p: Profile): BaitId[] {
-  return p.baitSlots.slice(0, rodHookCapacity(p));
+/** Takılı iğne sayısı: oyuncunun seçimi, elindeki oltanın taşıyabildiğiyle sınırlı. */
+export const hooksInUse = (p: Profile): number => Math.min(p.hookSel, p.hookCount, rodHookCapacity(p));
+
+export const activeBaitSlots = (p: Profile): BaitId[] => p.baitSlots.slice(0, hooksInUse(p));
+
+export function setHookCount(p: Profile, count: number): Profile | null {
+  if (!Number.isInteger(count) || count < 1 || count > Math.min(p.hookCount, rodHookCapacity(p))) return null;
+  return { ...p, hookSel: count };
 }
 
 export function nextHookSlotPrice(p: Profile): number | null {
@@ -173,6 +178,7 @@ export function buyHookSlot(p: Profile): Profile | null {
   const next = structuredClone(p);
   next.money -= price;
   next.hookCount += 1;
+  next.hookSel = next.hookCount;
   next.baitSlots = [...next.baitSlots, 'ekmek'];
   return next;
 }
